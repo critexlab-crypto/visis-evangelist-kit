@@ -1,0 +1,25 @@
+# 中身が変わるたびに、検査の試験を全部回す。1つでも間違いがあれば赤い印が付く
+name: 検査の試験
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VISIS_KIT_URL: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 鍵や名前が混ざっていないか
+        run: python checks/secret_scan.py .
+      - name: 道具を入れる
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-noto-cjk
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          python setup.py
+      - name: 検査が、間違いを本当に止めるか
+        run: python verify.py
