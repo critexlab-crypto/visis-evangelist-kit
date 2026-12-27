@@ -1,0 +1,154 @@
+# -*- coding: utf-8 -*-
+"""別のAIが見るチェック（薬機法と中身／絵の重なり・人物・商品／動いた後の重なり）の答えを受け取る。
+見た物の印（ハッシュ）が今の物と同じで、全部の項目に答えがある時だけ合格。書いたAI・作ったAIは答えられない。"""
+import hashlib, json, os, re
+import figs
+from prompts import CUTS
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# 絵の決まりはこの1つだけ。どの章でも同じ。言葉ごとの決まり（流す話には水、など）を、あとから足さない
+MEAN = "絵が、その文の言っている事と同じ"
+HOW = "「いいえ」は、文と反対の姿、別の物、何の話か分からない絵だけ。話している物が映っていれば「はい」（細かい所まで全部は見えなくてよい）。「〜ない」の文は、その言葉のままの姿（届きません → 届いていない所。詰まらなければ → 詰まっていない所）。「やめて」「控えて」は、代わりにする正しいやり方の姿（強い洗いをやめて → 泡でやさしく洗う）"
+CLEAR = "文と反対の絵や、何か分からない物になった絵が無い（話している物が映っていれば合格）"
+
+NOT = re.compile("なければ|なきゃ|なくて|ない(?!ん?です?か)|じゃありません|ません(?!か)|やめ|止め|ずに|控え|減ら")   # 打ち消しの文。プログラムが印を付ける
+
+
+ITEMS = {"yakki": ["効き目", "病気や悩み", "約束", "ほかの会社", "中身", "つながり", "フック", MEAN],
+         "stills": ["テロップの所に顔や口が無い", "基準の絵と同じ人", "商品の場面だけ、商品の形と色と字が写真と同じ（ほかの場面の入れ物や紙は、無地でよい。商品の場面が1つも無い動画は、合格と答える）", "手や体がおかしくない", "絵の中に、文字化けや変な字が無い（容器の裏の細い横線は、字でなくてよい）", CLEAR, "白紙の紙や表、もやで消えた所が無い（裏を見せる場面で、容器の裏が真っ白でない。容器が透明でない。どの場面も同じ容器）"],
+         "moved": ["テロップが顔や口に重ならない", "人物が変わらない", "語り部の口が、話すように動いていない（声とずれて見えるので、閉じたままが正しい。歌と受け答え型は動いてよい）", "絵の中に、文字化けや変な字が無い（容器の裏の細い横線は、字でなくてよい）", CLEAR]}
+
+
+def mark(paths):
+    h = hashlib.sha256()
+    for p in paths:
+        h.update(open(p, "rb").read())
+    return h.hexdigest()[:16]
+
+
+def shows(kind, folder):
+    """台本の時に、1場面ずつ答えてもらう、説明の絵の番号と文。絵の入れ替えはここの1回だけ（何度も直すと、合っていた絵まで崩れる。12月26日）"""
+    if kind != "yakki":
+        return {}
+    L = json.load(open(os.path.join(folder, "script.json"), encoding="utf-8"))["lines"]
+    x = []
+    for i, y in enumerate(L):                                    # 同じ絵のまま話す続きの文も、その絵の文に入れる
+        more = next((k for k in range(i + 1, len(L)) if L[k].get("scene")), len(L))
+        x.append((y.get("scene") or {}, "".join(z["text"] for z in L[i:more] if z.get("from") != "決まった終わりの文")))
+    return {str(i): t for i, (s, t) in enumerate(x, 1) if s.get("type") == "show"}
+
+
+def scene(s, fix, n=0):
+    """見る担当が選んだ絵（型の名前か、図の場所）に入れ替えた、新しい場面。使えない物（図の字や箱の所など）や、今と同じ物なら None"""
+    fix = {"cut": fix} if isinstance(fix, str) else fix if isinstance(fix, dict) else {}
+    keep = {k: v for k, v in s.items() if k not in ("cut", "do", "place", "fig", "part", "at", "move", "show", "shot")}
+    if s.get("type") != "show":
+        return None
+    new = {k: fix[k] for k in (("fig", "part", "at", "move") if fix.get("fig") else ("cut", "do", "place")) if fix.get(k)}
+    if not (new.get("cut") in CUTS if "fig" not in new else len(new) == 4) or new.get("cut") == "人の場面" and not (new.get("do") and new.get("place")) or new.get("cut") == "しくみ" and not new.get("do") or all(s.get(k) == v for k, v in new.items()):
+        return None
+    new = {**keep, **new}
+    return None if new.get("fig") and figs.check([{"text": "", "scene": new}], n) else new
+
+
+def ask(kind, paths, folder, extra=()):
+    each = shows(kind, folder)
+    q = {"見る人": "台本や絵を作ったのとは別の、新しい担当", "渡すファイル": [os.path.abspath(p) for p in paths] + ([os.path.join(HERE, "checks", "review_yakki.md")] if kind == "yakki" else []), "一緒に渡す物": list(extra), "印": mark(paths), "項目": ITEMS[kind],
+         "答え方": {"印": "上と同じ物", "見た担当": "担当の名前", "結果": {i: "合格 か だめ" for i in ITEMS[kind]}, "わけ": "だめな所と、言い換えや直し方を1つ", **({"場面ごと": {n: {"絵だけ見ると": "文を読む前に、絵（scene の part、move、cut、place、do。図は、figs_box.jpg の、その番号の赤い枠の中だけ）だけで、何がどうなっている所か", "文の意味": f"「{t}」が、何がどうなると言っているか", "同じ": "はい か いいえ", **({"印": "打ち消しの文。「届きません」なら、届いていない所が見える絵。「やめて」なら、代わりにする正しいやり方の絵"} if NOT.search(t) else {})} for n, t in each.items()},
+                    "場面の直し": {"番号": "「いいえ」の場面だけ書く。文は変えずに、絵を文に合わせる。記事の図（figs_box.jpg）に合う所があれば {fig: 図の番号, part: 図のどこの何か（毛穴や肌など、形のある所だけ。字、箱、矢印、印の所はだめ。物がどこにあって、どこには無いかまで書く）, at: 使う所の [左, 上, 右, 下]（赤い目盛りの %。字や顔を入れない）, move: どう動くか}。無ければ {cut: 次から1つ}（「人の場面」の時は、place: 前の人の場面と違う場所、do: 目に見える体の動き、も書く。「しくみ」の時は、do: 見える形、も書く）：" + "、".join(c for c in CUTS)}} if each else {}), **({"フックの番号": "script.json の hooks の3つを読み比べ、スマホを流し見している人の指が、最初の2秒で一番止まる案の番号（1から3）。薬機法に触れる案、記事に無い案、2文目につながらない案は選ばない", "直し": [{"今の文": "だめな文を1字も変えずに写す（台本の1文か、題名か、投稿文の全部）", "新しい文": "そのまま入れ替えられる、直した文の全部。台本は1文40字まで、友だちに話すような話し言葉、2文に分けたい時は文を2つ入れたリスト（2文は同じ絵のまま話す）"}], "要約": {"A": "最初の1文だけで、何の話だと思ったか", "B": "全部で、見た人が何を分かるようになるか"}} if kind == "yakki" else {})},
+         "答えの置き場": f"review_{kind}.json", "決まり": (MEAN + "か：" + HOW + "。" if each else "") + ("迷ったら「だめ」。だめにした所は全部「直し」に書く。プログラムがそのまま入れるので、それを入れれば全部合格になる文にする。script.json は触らない。薬機法は checks/review_yakki.md を読む" if kind == "yakki" else "迷ったら「だめ」。直さない。渡された一覧の絵を開いて、番号順に1場面ずつ見る。テロップは1字ずつ出て色が変わる作りなので、出かけの薄い字や、文の途中のコマは正常")}
+    json.dump(q, open(os.path.join(folder, f"ask_{kind}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return q
+
+
+def read(kind, paths, folder, maker):
+    p = os.path.join(folder, f"review_{kind}.json")
+    if not os.path.exists(p):
+        return ["まだ見ていない"]
+    a = json.load(open(p, encoding="utf-8"))
+    if a.get("印") != mark(paths):
+        return ["見た後に中身が変わっている。もう一度見る"]
+    if not a.get("見た担当") or a["見た担当"] == maker:
+        return ["作った担当が自分で見ている"]
+    r, y = a.get("結果", {}), a.get("要約") or {}
+    if kind == "yakki" and not (y.get("A") and y.get("B")):
+        return ["まだ見ていない（要約のAとBが無い）"]
+    each, no = a.get("場面ごと") or {}, shows(kind, folder)
+    if any(not (isinstance(each.get(n), dict) and each[n].get("絵だけ見ると") and each[n].get("同じ") in ("はい", "いいえ")) for n in no):
+        return ["まだ見ていない（場面ごとの答えが、全部の場面に無い）"]
+    off = [n for n in no if each[n]["同じ"] == "いいえ"]
+    if off:                                                      # 「合格」と書いてあっても、1場面でも違えば不合格
+        r = {**r, MEAN: "だめ（" + "、".join(f"{n}番「{no[n]}」に、{each[n]['絵だけ見ると']}" for n in off) + "）"}
+    return [f"{i}: {r.get(i, '答えが無い')} {' '.join(str(a.get('わけ', '')).split())}" for i in ITEMS[kind] if r.get(i) != "合格"]
+
+
+def sheet(files, out, shots=1):
+    """絵や動画を、番号順に並べた1枚の一覧にする。動画は shots コマずつ（1つの動画だけの時は、全体を等しく分ける）"""
+    import subprocess, tempfile
+    from PIL import Image, ImageDraw
+    got = []
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(out)) as t:
+        for n, f in enumerate(files, 1):
+            if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+                got.append((os.path.basename(f)[:2], Image.open(f).convert("RGB"))); continue
+            sec = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], capture_output=True, text=True).stdout or 0)
+            for k in range(shots):
+                at, p = sec * (k + .5) / shots, os.path.join(t, f"{n}_{k}.jpg")
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{at:.2f}", "-i", f, "-frames:v", "1", p], check=True)
+                got.append((f"{os.path.basename(f)[:2]} {at:.1f}s" if len(files) > 1 else f"{at:.1f}s", Image.open(p).convert("RGB").copy()))
+        cols = 6 if shots > 1 else 5
+        w, h = 330, 586
+        im = Image.new("RGB", (cols * w, -(-len(got) // cols) * (h + 22)), "white"); d = ImageDraw.Draw(im)
+        for i, (name, g) in enumerate(got):
+            g.thumbnail((w - 4, h)); x, y = i % cols * w, i // cols * (h + 22)
+            d.text((x + 4, y + 5), name, fill="black"); im.paste(g, (x + 2, y + 20))
+        im.save(out, quality=88)
+    return out
+
+
+def left(rows, old, new):
+    """言い換えで消えた言葉が残っている行を、画面の字（board、key）からも外す"""
+    gone = [w for w in re.findall(r"[一-龥々]+|[ァ-ヴー]{2,}", old) if w not in new]
+    return [r for r in rows if not any(w in r for w in gone)]
+
+
+def swap(script, answer, text=True, pics=True):
+    """見る担当の「直し」を、台本、題名、投稿文にそのまま入れる。1つでも入れる所が見つからなければ、何も変えない"""
+    c, fix = json.load(open(script, encoding="utf-8")), json.load(open(answer, encoding="utf-8")).get("直し") or []
+    fix = fix if text else []
+    done = False
+    pics = json.load(open(answer, encoding="utf-8")).get("場面の直し") if pics else {}
+    for n, f in (pics.items() if isinstance(pics, dict) else []):  # 文の番号がずれる前に、絵から入れ替える
+        if str(n).isdigit() and 1 <= int(n) <= len(c["lines"]):
+            new = scene(c["lines"][int(n) - 1].get("scene") or {}, f, figs.count(os.path.dirname(os.path.abspath(script))))
+            if new:
+                c["lines"][int(n) - 1]["scene"], done = new, True
+    for x in fix:
+        old, new = str(x.get("今の文", "")).strip(), x.get("新しい文")
+        new = [t.strip() for t in (new if isinstance(new, list) else [new]) if t and t.strip()]
+        at = [i for i, y in enumerate(c["lines"]) if y["text"].strip() == old]
+        for h in c.get("hooks") or []:                           # フックの案も一緒に直す
+            if h["text"].strip() == old and new:
+                h["head"] = left(h["head"], old, "".join(new)) or [new[0].rstrip("。？！")[:8]]; h["text"] = new[0]
+                at = at or [None]
+        if not old or not new:
+            return False
+        if at == [None]:
+            continue
+        if at:
+            y = c["lines"][at[0]]
+            sc = y.get("scene") or {}
+            if sc.get("board"):
+                sc["board"] = left(sc["board"], old, "".join(new))
+            if y.get("key"):
+                y["key"] = (left([y["key"]], old, "".join(new)) or [""])[0]
+                y.update({} if y["key"] else {"swap": True})
+            c["lines"][at[0]:at[0] + 1] = [{**y, "text": t} if i == 0 else {"text": t, "from": y.get("from", ""), "same": True, "swap": True} for i, t in enumerate(new)]
+        elif old in (c["title"].strip(), c["caption"].strip()):
+            k = "title" if old == c["title"].strip() else "caption"
+            c[k] = "".join(new)
+        else:
+            return False
+    if fix or done:
+        json.dump(c, open(script, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return bool(fix) or done

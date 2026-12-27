@@ -1,0 +1,99 @@
+# -*- coding: utf-8 -*-
+"""設定：使用者に1つずつ聞いて覚える。動画の事は作る前、投稿の事は動画がたまった後。
+python settings.py next            次に聞く事を1つ出す
+python settings.py set 項目 値 [種類]  覚える（例: set ref ABC123 ／ set voice auto blog）。ref=ABC123 や blog.voice=auto の形でもよい
+"""
+import json, os, re, sys
+
+# 一時置き場。Muse の /tmp は 512MB しか無く、道具を入れる時も動画を作る時もあふれるので、広い所を使う
+TMP = os.path.join(os.path.expanduser("~"), ".cache", "visis-tmp")
+os.makedirs(TMP, exist_ok=True)
+os.environ["TMPDIR"] = TMP
+
+KINDS = {"blog": "ブログ", "skinbook": "肌図鑑", "song": "歌", "talk": "受け答え型"}
+FILE = os.environ.get("VISIS_SETTINGS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "my-settings.json"))
+# 項目, 種類ごとか, いつ, 聞く言葉, 決めなかった時
+ASK = [
+    ("ref", False, "before", "あなたの紹介コードを教えてください。QRとURLに入ります。", None),
+    ("kinds", False, "before", "どの動画を作りますか？ブログ、肌図鑑、歌、受け答え型から選べます。初めてなら、ブログか肌図鑑がおすすめです。歌は、曲を作る Suno というサービスの有料の契約が要ります（無料で作った曲は、PRには使えません）。受け答え型は2話、3話先まで考えるので難しいです。", None),
+    ("character", True, "before", "{k}の動画に出る人は、女性ですか？男性ですか？見た目も教えてください。おまかせなら、案を3つ出します。", "ask3"),
+    ("voice", True, "before", "{k}の声を選んでください。見本を聞いて、番号で答えてください。おまかせなら、おすすめの声にします。（AIへ：先に voice.py mihon 女性 か voice.py mihon 男性 で見本を作り、聞けるように渡す。番号と感じの一覧も見せる）", "auto"),
+    ("bgm", True, "before", "{k}に、うしろの音楽を入れますか？", "なし"),
+    ("color_text", False, "before", "テロップの字の色は？おまかせなら白です。", "#FFFFFF"),
+    ("color_now", False, "before", "話している所の字の色は？おまかせなら黄色です。", "#FFE600"),
+    ("look", False, "before", "絵の感じは、どんなのがいいですか？「模型」「リアル」のほか、「水彩画」「手描きの絵本」など、何でも言ってください。おまかせなら模型です。（AIへ：作品、作家、キャラクター、会社の名前は使わず、見た目の言葉に直して入れる）", "模型"),
+    ("back", False, "before", "絵の背景は、どんなのがいいですか？部屋、色、光を、言葉で教えてください（例：夕方のあたたかいリビング）。おまかせなら、白と木の明るい部屋です。", "白と木"),
+    ("card_word", False, "before", "動画の終わりに出す一言を、10字までで決めてください。どの話の動画にも同じ物が出るので、何の話でも合う言葉にします。おまかせなら、案を3つ出します。", "ask3"),
+    ("account", True, "after", "{k}の動画は、どのアカウントに出しますか？ほかの種類と同じでも、分けてもいいです。", None),
+    ("every_days", True, "after", "{k}は、何日に1回出しますか？", None),
+    ("time", True, "after", "{k}は、何時に出しますか？", None),
+]
+VOICES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "voices.json"), encoding="utf-8"))["声"]
+SKIP = {("song", "voice"), ("song", "bgm")}                      # 歌はSunoの曲だけ
+
+
+def load():
+    return json.load(open(FILE, encoding="utf-8")) if os.path.exists(FILE) else {}
+
+
+def missing(s, when):
+    out = []
+    for key, per, w, q, dflt in ASK:
+        if w != when:
+            continue
+        for k in (s.get("kinds") or []) if per else [None]:
+            if (k, key) in SKIP:
+                continue
+            if (s.get(k, {}) if k else s).get(key) in (None, "", []):
+                out.append({"key": key, "kind": k, "ask": q.format(k=KINDS.get(k, "")), "default": dflt})
+    return out
+
+
+def check(key, v):
+    if key == "ref" and not re.fullmatch(r"[A-Za-z0-9_-]{2,40}", v):
+        return "紹介コードは、英字と数字だけです"
+    if key == "kinds" and (not v or any(k not in KINDS for k in v)):
+        return "種類は blog skinbook song talk のどれかです"
+    if key.startswith("color") and not re.fullmatch(r"#[0-9A-Fa-f]{6}", v):
+        return "色は #FFE600 の形で書きます"
+    if key == "card_word" and not 1 <= len(v) <= 10:
+        return "一言は10字までです"
+    if key in ("look", "back") and not 1 <= len(v) <= 60:
+        return "絵の感じと背景は、60字までの言葉です"
+    if key == "voice" and str(v) not in ("auto", "おまかせ") and str(v) not in {str(x) for y in VOICES for x in (y["番号"], y["voice"])}:
+        return "声は、見本の番号か、おまかせ（auto）で決めます"
+    if key == "every_days" and not (str(v).isdigit() and 1 <= int(v) <= 30):
+        return "1から30の数字です"
+    if key == "time" and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+        return "時刻は 08:00 の形です"
+    return None
+
+
+def put(key, v, kind=None):
+    per = {a[0]: a[1] for a in ASK}
+    if key not in per:
+        raise ValueError(f"知らない項目: {key}。使えるのは {'、'.join(per)}")
+    if per[key] != bool(kind) or (kind and kind not in KINDS):
+        raise ValueError(f"{key} は" + ("種類も書きます。例: set " + key + " 値 blog" if per[key] else "種類を書きません"))
+    if key == "kinds" and isinstance(v, str):
+        v = v.split(",")
+    bad = check(key, v)
+    if bad:
+        raise ValueError(bad)
+    s = load()
+    (s.setdefault(kind, {}) if kind else s)[key] = v
+    json.dump(s, open(FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "set":
+        try:
+            for x in [a.split("=", 1) for a in sys.argv[2:]] if "=" in sys.argv[2] else [sys.argv[2:5]]:
+                kind, _, key = x[0].rpartition(".")
+                put(key, x[1], kind or (x[2] if len(x) > 2 else None))
+            print("覚えました")
+        except ValueError as e:
+            print("だめ:", e); sys.exit(1)
+    else:
+        m = missing(load(), sys.argv[2] if len(sys.argv) > 2 else "before")
+        print(json.dumps(m[0], ensure_ascii=False) if m else "全部そろっています")
