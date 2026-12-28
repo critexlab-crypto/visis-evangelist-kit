@@ -75,8 +75,8 @@ def order(kind, i, sc, st):
     person = "" if t in ("show", "product") else f"出る人（基準の絵と同じ顔、髪、体つき）：{st['character']}。"
     place = f"場所：{sc['place']}。" if sc.get("place") else ""
     thing = "" if t == "product" or people and "容器" not in show else BOTTLE if t != "show" or re.search("容器|ボトル|化粧水|裏", show) else "写るのは、今書いた物と、背景の物だけ。"   # 頼んでいない容器を後ろに出さない
-    if t in ("narrator", "one") and show:                         # 人の場面でも、手に持つ物やしぐさは絵に出す
-        person += f"しぐさ：{show}。"
+    if t in ("narrator", "one", "sing") and show:                         # 人の場面でも、手に持つ物やしぐさは絵に出す
+        person += f"{'場所としぐさ' if t == 'sing' else 'しぐさ'}：{show}。"
     back = BACK if t == "show" and re.search("裏側|裏返|裏を|たどる|成分表|表示", show) else ""
     spot = "見せたい物と顔は、少し引いて小さめに、画面の真ん中に置く（頭のてっぺんが、上から4割より下）。その上は、壁や窓だけの、すっきりした背景。" if sc.get("board") or sc.get("head") else "見せたい物と顔は、画面の真ん中より少し上に置く（上から3割から5割の高さ）。"   # 上に字を重ねる場面は、顔を字の下に置く
     room = st.get("back") or "白と木"

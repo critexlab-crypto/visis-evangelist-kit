@@ -438,7 +438,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 out.append({**x["scene"], "start": 0 if not out else t, "say": ""})
             out[-1]["say"] += x["text"]
         out[-1]["end"] = end
-        head = jload(self.p("script.json")).get("head")
+        head = hook.rows(jload(self.p("script.json"))["lines"][0]["text"]) if self.k == "song" else jload(self.p("script.json")).get("head")   # 歌は、歌い出しの1行をそのまま出す
         if head:
             out[0]["head"] = head
         if most:
@@ -496,7 +496,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
 形: {{"1":{{場面}},"3":{{場面}}}}（番号は、その場面が始まる行。次の番号の行まで、同じ場面が続く）。場面は{PICS}つまで、1つは{lim}秒まで。
 歌詞と、歌う時刻:
 """ + "\n".join(f"{i}. {a:.1f}〜{b:.1f}秒 {x['text']}" for i, (x, a, b) in enumerate(zip(L, starts, ts), 1)) + """
-**1行目は説明の絵**。人が歌う場面は {"type":"sing","shot":"人の引き","show":"場所、しぐさ"} で3つまで。shot は「顔の寄り」「人の引き」「横から」。場面ごとに場所を変える。人の顔、髪、服は、人の設定と基準の絵のまま変えない。残りは、その行の言っている物が見える説明の絵。
+**1行目は説明の絵**。人が歌う場面は {"type":"sing","shot":"人の引き","show":"場所、しぐさ"} で3つまで。shot は「顔の寄り」「人の引き」「横から」。場面ごとに場所を変える。人の顔、髪、服は、人の設定と基準の絵のまま変えない。残りは、その行の言っている物が見える説明の絵。歌詞が「両手」「2つ」と言う時は、絵も同じ数にする。
 """ + (f"""説明の絵は、記事の図（figs.jpg、{n_}枚）に合う物があれば使う：{{"type":"show","fig":1,"part":"図のどこの何が、どうなっているか","at":[左,上,右,下],"move":"どう動くか"}}。at は赤い目盛りの %。字、記号、人は囲まない。無ければ cut：
 """ if n_ else """説明の絵：{"type":"show","cut":"絵の型"}。同じ型は1回だけ：
 """) + "\n".join(f"・{w} → {k}" for k, (w, _, _) in prompts.CUTS.items()) + """
@@ -770,6 +770,19 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         self.s["redone"], self.s["at"] = nums, STAGES.index("止まった絵")
         return self.end(f"場面 {nums} だけ作り直す。ほかの場面と音はそのまま使う", 0)
 
+    def rescene(self):
+        """歌の場面を変える（使用者が「直して」と言った時）。song_scenes.json を直してから動かす。変わった場面の絵だけ作り直し、ほかの絵と曲は使い回す"""
+        if self.k != "song" or "声" not in self.s["ok"]:
+            return self.end("歌の動画で、曲ができた後だけ使える", 1)
+        c = jload(self.p("script.json")); c["lines"] = [{k: v for k, v in x.items() if k not in ("scene", "same")} for x in c["lines"]]; jsave(c, self.p("script.json"))
+        self.s["script"] = self.s["lyric"] = sha(self.p("script.json")); self.s["fix"] = {}
+        for p in glob.glob(self.p("clips", "old_*")):            # 新しい頼みなので、動く絵の6本は数え直す
+            os.replace(p, self.p("clips", "past_" + str(time.time_ns()) + "_" + os.path.basename(p)))
+        for k in ("redone", "soft", "stop", "again"):
+            self.s.pop(k, None)
+        self.s["at"] = STAGES.index("テロップ")
+        return self.go()
+
     def recast(self):
         """人や絵の感じを変えて、絵だけを最初から作り直す。台本（歌詞）、声（曲）は使い回す。前の物は old_ に残す"""
         if "声" not in self.s["ok"]:
@@ -869,6 +882,8 @@ if __name__ == "__main__":
         sys.exit(j.go())
     if a[0] == "recast":
         held = lock(a[1]); sys.exit(Job(a[1]).recast())
+    if a[0] == "rescene":
+        held = lock(a[1]); sys.exit(Job(a[1]).rescene())
     if a[0] == "redo":
         sys.exit(Job(a[1]).redo([int(x) for x in a[2].split(",")]))
     sys.exit(Job(a[1]).go())

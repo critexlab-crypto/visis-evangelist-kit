@@ -39,6 +39,13 @@ def check(c):
     return bad
 
 
+def rows(t):
+    """文から見出しを作る。「前半、後半」なら2行に。違えば、言葉のまとまり2つ（字の大きさは、長さに合わせて自動で変わる）"""
+    import split
+    p = t.strip("。？！").split("、")
+    return p if len(p) == 2 and all(p) else ["".join(x) for x in split.chunks(t)][:2]
+
+
 def put(c, n=None):
     """選ばれた案を、最初の文と見出しに入れる。n が無ければ、今入っている案（無ければ1つ目）"""
     h = c["hooks"]

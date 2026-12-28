@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """別のAIが見るチェック（薬機法と中身／絵の重なり・人物・商品／動いた後の重なり）の答えを受け取る。
 見た物の印（ハッシュ）が今の物と同じで、全部の項目に答えがある時だけ合格。書いたAI・作ったAIは答えられない。"""
+import hook
 import hashlib, json, os, re
 import figs
 from prompts import CUTS
@@ -134,7 +135,7 @@ def swap(script, answer, text=True, pics=True):
         at = [i for i, y in enumerate(c["lines"]) if y["text"].strip() == old]
         for h in c.get("hooks") or []:                           # フックの案も一緒に直す
             if h["text"].strip() == old and new:
-                h["head"] = left(h["head"], old, "".join(new)) or [new[0].rstrip("。？！")[:8]]; h["text"] = new[0]
+                h["head"] = h["head"] if left(h["head"], old, "".join(new)) == h["head"] else hook.rows(new[0]); h["text"] = new[0]   # 1行だけ残ると、意味が通らない
                 at = at or [None]
         if not old or not new:
             return False
