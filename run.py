@@ -459,10 +459,17 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             out = cut
         return out
 
+    def song_max(self, starts, end):
+        """1場面の長さの上限。行の数と曲の長さで、どう分けても10秒を超える曲は、いちばん短く分けた時の長さまで"""
+        ts = [0, *starts[1:], end]; best = {0: 0}
+        for _ in range(PICS):
+            best = {**best, **{b: min([max(v, ts[b] - ts[a]) for a, v in best.items() if a < b] + [best.get(b, 1e9)]) for b in range(1, len(ts))}}
+        return max(SONG_MAX, round(best[len(ts) - 1] + .1, 1))
+
     def song_scenes(self, starts, end):
         """歌の場面：曲の本当の時刻に合わせて決める。歌詞（script.json）に入れ、前の物は使わない"""
         f, c = self.p("song_scenes.json"), jload(self.p("script.json")); L, n = c["lines"], len(c["lines"])
-        ts = [*starts[1:], end]; why = []
+        ts = [*starts[1:], end]; why = []; lim = self.song_max(starts, end)
         if os.path.exists(f):
             for x in L:
                 x.pop("scene", None); x.pop("same", None)
@@ -476,8 +483,8 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             if on and on[0] == 1:
                 why = self.pics(c) + [b for b in self.facts(c) if b.startswith("絵の型")]
                 for a, b in zip(on, [*on[1:], n + 1]):
-                    if (t := ts[b - 2] - (starts[a - 1] if a > 1 else 0)) > SONG_MAX and b - a > 1:
-                        why.append(f"{a}行目からの場面が長い（{t:.1f}秒。{SONG_MAX}秒まで）。途中の行で場面を変える")
+                    if (t := ts[b - 2] - (starts[a - 1] if a > 1 else 0)) > lim and b - a > 1:
+                        why.append(f"{a}行目からの場面が長い（{t:.1f}秒。{lim}秒まで）。途中の行で場面を変える")
                 if len(on) > PICS:
                     why.append(f"場面が多い（{len(on)}。{PICS}つまで。7つ目からは動かない絵になる）")
             else:
@@ -486,7 +493,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 jsave(c, self.p("script.json")); self.s["script"] = self.s["lyric"] = sha(self.p("script.json")); return
         n_ = figs.get(self.d)
         raise Wait(self.give("scenes", ("だめな所:\n" + "\n".join(why) + "\n" if why else "") + f"""歌の場面を決めて、{f} に置く。歌詞は変えない。
-形: {{"1":{{場面}},"3":{{場面}}}}（番号は、その場面が始まる行。次の番号の行まで、同じ場面が続く）。場面は{PICS}つまで、1つは{SONG_MAX}秒まで。
+形: {{"1":{{場面}},"3":{{場面}}}}（番号は、その場面が始まる行。次の番号の行まで、同じ場面が続く）。場面は{PICS}つまで、1つは{lim}秒まで。
 歌詞と、歌う時刻:
 """ + "\n".join(f"{i}. {a:.1f}〜{b:.1f}秒 {x['text']}" for i, (x, a, b) in enumerate(zip(L, starts, ts), 1)) + """
 **1行目は説明の絵**。人が歌う場面は {"type":"sing","shot":"人の引き","show":"場所、しぐさ"} で3つまで。shot は「顔の寄り」「人の引き」「横から」。場面ごとに場所を変える。人の顔、髪、服は、人の設定と基準の絵のまま変えない。残りは、その行の言っている物が見える説明の絵。
@@ -502,7 +509,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             raise Bad(str(e))
         if self.k == "song" and not any(x.get("scene") for x in jload(self.p("script.json"))["lines"]):
             self.song_scenes(starts, join.dur(self.p("voice.wav")))
-        jsave(subs, self.p("subs.json")); sc = self.scenes(starts, join.dur(self.p("voice.wav")), SONG_MAX if self.k == "song" else CLIP_MAX)
+        jsave(subs, self.p("subs.json")); sc = self.scenes(starts, (e_ := join.dur(self.p("voice.wav"))), self.song_max(starts, e_) if self.k == "song" else CLIP_MAX)
         long = [x["say"][:24] for x in sc if x["type"] != "product" and x["end"] - x["start"] > CLIP_MAX + .05]
         if self.k in ("blog", "skinbook") and (long or sum(x["type"] not in NOAI for x in sc) > PICS):
             raise Bad(f"動く絵は{PICS}本まで、1本{CLIP_MAX}秒まで。長すぎる文を短くするか、2文に分ける: " + " / ".join(long))

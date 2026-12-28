@@ -9,7 +9,7 @@ from board import Board, Head
 from telop import Telop, put
 from pr_mark import mark, P
 
-W, H, FPS, SLOW = 1080, 1920, 30, 1.3
+W, H, FPS, SLOW = 1080, 1920, 30, 1.5
 
 
 def dur(p):
