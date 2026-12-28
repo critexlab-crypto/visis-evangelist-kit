@@ -305,17 +305,24 @@ align.char_times = _fake; v6_heard.lines_at = lambda au, s: [(1.1, 1), (3.2, 1),
 a_, b_ = align.song_times("x", ["ああ", "いい", "うう", "ええ"]); ok(f"歌：間奏で当て間違えた行だけ、当て直す {a_}", [round(x, 1) for x in a_] == [1, 2, 3, 4, 12, 13, 20, 21] and _n[0] == 2)
 align.char_times, v6_heard.lines_at, sys.modules["common"].load_audio = _ct, _la, _ld
 settings.put("kinds", "blog,song"); settings.put("character", "20代の女性", "song"); ok("歌の設定に、声と音楽は聞かない", not settings.missing(settings.load(), "before"))
-SL = ["成分表は飾りじゃない", "多い順に並んでる", "前の方だけ見ればいい", "小さい字でも大丈夫", "裏に返して読んでみて", "名前が長くてもいい", "一番前は水の事", "その次を見てみて", "後ろの方はほんの少し", "今夜一本見てみよう"]
-SC = {0: dict(type="show", cut="手に取る"), 2: dict(type="sing", shot="人の引き", show="夜の部屋で歌う"), 4: dict(type="show", cut="塗る"), 6: dict(type="sing", shot="顔の寄り", show="朝の庭で歌う"), 8: dict(type="show", cut="水で流す")}
-sg = run.new("song", S); J(sg).go(); _t0 = open(sg + "/task_script.txt").read(); ok("歌の台本の頼みは、歌詞用の文になる", "これは歌" in _t0 and "友だちに話すように" not in _t0)
-def songscript(ls): script(sg, [(t, SC.get(i)) for i, t in enumerate(ls)], title="PR 成分表の歌", hooks=[{"型": "逆", "text": ls[0], "head": ["成分表は", "飾りじゃない"], "from": "元の記事の文です。"}, *HK(ls[0])[0:1], *HK("")[2:3]]); c = json.load(open(sg + "/script.json")); [x.update(same=True) for x in c["lines"] if "scene" not in x]; c["hooks"][1]["text"] = "成分表、見てませんか？"; json.dump(c, open(sg + "/script.json", "w"), ensure_ascii=False)
-songscript(SL[:6]); ok("歌詞が短すぎると止まる", J(sg).mite() == 1); songscript(SL); J(sg).go(); answer(sg, "yakki", who="歌を見る担当"); J(sg).go()
-ok("歌詞ができたら、曲を待つ（" + name(sg) + "）", name(sg) == "声" and os.path.exists(sg + "/suno.txt") and len(open(sg + "/suno.txt").read().split("\n")) == 10)
+SL = ["成分表は、飾りじゃない", "多い順だと、誰も知らない", "前の方だけ、見ればいい", "小さい字でも、怖くない", "裏に返して、読んでいく", "一番前は、水が続く", "その次に来る、長い名", "そこに秘密が、待っている", "後ろの方は、ほんの少し", "順番はもう、ばらばらだ", "買う前に見る、裏の文字", "肌の答えは、そこにある"]
+SC = {"1": dict(type="show", cut="手に取る"), "3": dict(type="sing", shot="人の引き", show="夜の部屋で歌う"), "5": dict(type="show", cut="塗る"), "7": dict(type="sing", shot="顔の寄り", show="朝の庭で歌う"), "9": dict(type="show", cut="水で流す"), "11": dict(type="show", cut="泡で洗う")}
+sg = run.new("song", S); J(sg).go(); _t0 = open(sg + "/task_script.txt").read(); ok("歌の台本の頼みは、歌詞だけで、図も絵も頼まない", "書くのは歌詞だけ" in _t0 and "友だちに話すように" not in _t0 and "figs.jpg" not in _t0)
+def songscript(ls): script(sg, [(x, None) for x in ls], title="PR 成分表の歌", hooks=[{"型": "逆", "text": ls[0], "head": ["成分表は", "飾りじゃない"], "from": "元の記事の文です。"}, *HK(ls[0])[0:1], *HK("")[2:3]]); c = json.load(open(sg + "/script.json")); c["hooks"][1]["text"] = "成分表、見てませんか？"; json.dump(c, open(sg + "/script.json", "w"), ensure_ascii=False)
+_ly = lambda ls: "\n".join(run.Job.lyric(None, ls)); ok("良い歌詞は通る " + _ly(SL), not _ly(SL))
+for nm, ls, w in [("短い歌詞", SL[:8], "行の数"), ("話し言葉ばかり", [x + "だよ" if i < 5 else x for i, x in enumerate(SL)], "話し言葉ばかり"), ("同じ言葉ばかり", ["成分表は、" + x.split("、")[1] if i < 5 else x for i, x in enumerate(SL)], "「成分表」が"), ("韻が無い", ["朝の光で、洗った顔", "夜の部屋に、残る息", "君の手から、消えたうつ", "遠い昔の、青い夢", *SL[4:]], "そろっていない"), ("長い行", [SL[0] + "と本当に思っているんだ", *SL[1:]], "長さが違う")]:
+    ok(f"歌詞の検査：{nm} → 止まる", w in _ly(ls))
+songscript(SL[:6]); ok("歌詞が短すぎると止まる", J(sg).mite() == 1); songscript(SL); J(sg).go(); _q = json.load(open(sg + "/ask_yakki.json")); ok("歌詞を見る担当に、絵の項目を頼まない", review.MEAN not in _q["項目"] and "場面ごと" not in _q["答え方"]); answer(sg, "yakki", who="歌を見る担当"); J(sg).go()
+ok("歌詞は、使用者が「いいよ」と言うまで、曲を頼まない", name(sg) == "声" and not os.path.exists(sg + "/suno.txt")); subprocess.run([sys.executable, K + "/run.py", "lyric", sg], capture_output=True)
+ok("歌詞ができたら、曲を待つ（" + name(sg) + "）", name(sg) == "声" and os.path.exists(sg + "/suno.txt") and len(open(sg + "/suno.txt").read().split("\n")) == 12)
 _tt = np.arange(48000 * 50) / 48000; _x = (.1 + .3 * (np.sin(_tt * 2) > 0)) * np.sin(_tt * 2 * np.pi * (300 + 40 * np.sin(_tt * 5))); _sf.write(sg + "/song.wav", _x, 48000)
 _N = sum(len(run.split.norm(t)) for t in SL)
 align.song_cut.__defaults__ = (lambda p, s: ([10 + i * .28 for i in range(_N)], [10.25 + i * .28 for i in range(_N)]),)
-J(sg).go(); _v = run.join.dur(sg + "/voice.wav"); _sb = json.load(open(sg + "/subs.json")) if os.path.exists(sg + "/subs.json") else [{"start": 99}]
+J(sg).go(); ok("曲ができてから、時刻と一緒に場面を頼む", name(sg) == "テロップ" and "秒 成分表は、飾りじゃない" in open(sg + "/task_scenes.txt").read())
+json.dump({"1": SC["1"]}, open(sg + "/song_scenes.json", "w"), ensure_ascii=False); J(sg).go(); ok("長すぎる場面は、決め直しになる", "場面が長い" in open(sg + "/task_scenes.txt").read() and name(sg) == "テロップ")
+json.dump(SC, open(sg + "/song_scenes.json", "w"), ensure_ascii=False); J(sg).go(); _v = run.join.dur(sg + "/voice.wav"); _sb = json.load(open(sg + "/subs.json")) if os.path.exists(sg + "/subs.json") else [{"start": 99}]
 ok(f"歌の前と後ろを切り、3秒以内に歌い出す（{_v:.1f}秒、{_sb[0]['start']:.1f}秒から）{name(sg)}", abs(_v - (_N * .28 + 1.9)) < .3 and _sb[0]["start"] < 1 and name(sg) == "止まった絵")
+_z = sg + "_z"; shutil.copytree(sg, _z); _j = J(_z); _j.s["at"] = run.STAGES.index("チェック1"); _j.tool = lambda *a: (_ for _ in ()).throw(run.Bad("[不合格] 9 声と台本\n 歌が、歌詞と合っていない")); _j.go(); ok("曲がだめな時は、歌詞はそのままで、別の曲をもらう", name(_z) == "声" and os.path.exists(_z + "/old_song.wav") and not os.path.exists(_z + "/voice.wav") and "scene" not in json.load(open(_z + "/script.json"))["lines"][0] and not st(_z).get("stop"))
 clips(sg); J(sg).go(); answer(sg, "stills", who="歌を見る担当"); J(sg).go(); ok("歌も、つないでチェック3まで進む " + name(sg), name(sg) == "チェック3" and os.path.exists(sg + "/final.mp4"))
 answer(sg, "moved", who="歌を見る担当"); J(sg).go(); ok("歌も、最後まで通る " + name(sg), name(sg) == "終わり")
 align.song_cut.__defaults__ = (lambda p, s: ([10 + i for i in range(_N)], [10.5 + i for i in range(_N)]),)
