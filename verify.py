@@ -14,7 +14,7 @@ MINE = {"my-settings.json", "my-yomi.json", LIST}
 def now():
     out = {}
     for d, ds, fs in os.walk(HERE):
-        ds[:] = [x for x in ds if x not in ("__pycache__", ".git", "work")]
+        ds[:] = [x for x in ds if x not in ("__pycache__", ".git", "work", "my-cast")]
         for f in fs:
             r = os.path.relpath(os.path.join(d, f), HERE)
             if r not in MINE:

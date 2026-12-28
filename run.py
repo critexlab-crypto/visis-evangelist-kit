@@ -45,6 +45,7 @@ import v1_kind, v7_words, v8_names, v9_source, v11_glyph
 
 WORK = os.environ.get("VISIS_WORK", os.path.join(HERE, "work"))
 FIX_MAX, CLIP_MAX, PICS, MAKE = 1, 8, 6, 3
+SONG_MAX = 10                                                    # 歌の1場面の長さ。8秒の動く絵を、少しゆっくりにして合わせる
 NOAI = ("product", "panel")                                      # プログラムが動かす場面。動く絵6本の数に入れない
 STAGES = ["設定", "フック", "台本", "台本のチェック", "薬機法と中身", "声", "テロップ", "チェック1", "絵の指示", "止まった絵", "チェック2", "動く絵", "つなぐ", "チェック3", "ためる"]
 
@@ -475,20 +476,20 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             if on and on[0] == 1:
                 why = self.pics(c) + [b for b in self.facts(c) if b.startswith("絵の型")]
                 for a, b in zip(on, [*on[1:], n + 1]):
-                    if (t := ts[b - 2] - (starts[a - 1] if a > 1 else 0)) > CLIP_MAX and b - a > 1:
-                        why.append(f"{a}行目からの場面が長い（{t:.1f}秒。{CLIP_MAX}秒まで）。途中の行で場面を変える")
-                if len(on) > 8:
-                    why.append(f"場面が多い（{len(on)}。8つまで）")
+                    if (t := ts[b - 2] - (starts[a - 1] if a > 1 else 0)) > SONG_MAX and b - a > 1:
+                        why.append(f"{a}行目からの場面が長い（{t:.1f}秒。{SONG_MAX}秒まで）。途中の行で場面を変える")
+                if len(on) > PICS:
+                    why.append(f"場面が多い（{len(on)}。{PICS}つまで。7つ目からは動かない絵になる）")
             else:
                 why = ["1行目の場面が無い"]
             if not why:
                 jsave(c, self.p("script.json")); self.s["script"] = self.s["lyric"] = sha(self.p("script.json")); return
         n_ = figs.get(self.d)
         raise Wait(self.give("scenes", ("だめな所:\n" + "\n".join(why) + "\n" if why else "") + f"""歌の場面を決めて、{f} に置く。歌詞は変えない。
-形: {{"1":{{場面}},"3":{{場面}}}}（番号は、その場面が始まる行。次の番号の行まで、同じ場面が続く）。場面は6つくらい（8つまで）、1つは{CLIP_MAX}秒まで。
+形: {{"1":{{場面}},"3":{{場面}}}}（番号は、その場面が始まる行。次の番号の行まで、同じ場面が続く）。場面は{PICS}つまで、1つは{SONG_MAX}秒まで。
 歌詞と、歌う時刻:
 """ + "\n".join(f"{i}. {a:.1f}〜{b:.1f}秒 {x['text']}" for i, (x, a, b) in enumerate(zip(L, starts, ts), 1)) + """
-**1行目は説明の絵**。人が歌う場面は {"type":"sing","shot":"人の引き","show":"場所、服、しぐさ"} で3つまで。shot は「顔の寄り」「人の引き」「横から」。場面ごとに場所と服を変える。残りは、その行の言っている物が見える説明の絵。
+**1行目は説明の絵**。人が歌う場面は {"type":"sing","shot":"人の引き","show":"場所、しぐさ"} で3つまで。shot は「顔の寄り」「人の引き」「横から」。場面ごとに場所を変える。人の顔、髪、服は、人の設定と基準の絵のまま変えない。残りは、その行の言っている物が見える説明の絵。
 """ + (f"""説明の絵は、記事の図（figs.jpg、{n_}枚）に合う物があれば使う：{{"type":"show","fig":1,"part":"図のどこの何が、どうなっているか","at":[左,上,右,下],"move":"どう動くか"}}。at は赤い目盛りの %。字、記号、人は囲まない。無ければ cut：
 """ if n_ else """説明の絵：{"type":"show","cut":"絵の型"}。同じ型は1回だけ：
 """) + "\n".join(f"・{w} → {k}" for k, (w, _, _) in prompts.CUTS.items()) + """
@@ -501,7 +502,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             raise Bad(str(e))
         if self.k == "song" and not any(x.get("scene") for x in jload(self.p("script.json"))["lines"]):
             self.song_scenes(starts, join.dur(self.p("voice.wav")))
-        jsave(subs, self.p("subs.json")); sc = self.scenes(starts, join.dur(self.p("voice.wav")), CLIP_MAX)
+        jsave(subs, self.p("subs.json")); sc = self.scenes(starts, join.dur(self.p("voice.wav")), SONG_MAX if self.k == "song" else CLIP_MAX)
         long = [x["say"][:24] for x in sc if x["type"] != "product" and x["end"] - x["start"] > CLIP_MAX + .05]
         if self.k in ("blog", "skinbook") and (long or sum(x["type"] not in NOAI for x in sc) > PICS):
             raise Bad(f"動く絵は{PICS}本まで、1本{CLIP_MAX}秒まで。長すぎる文を短くするか、2文に分ける: " + " / ".join(long))
@@ -570,9 +571,11 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         no = [i + 1 for i, (f, s) in enumerate(zip(self.files(folder), jload(self.p("scenes.json")))) if not f and s["type"] != "panel"]
         if no:
             still = folder == "stills"
+            if still and not os.path.exists(self.p("base.png")) and settings.cast(self.k):   # いつも同じ人にする
+                shutil.copyfile(settings.cast(self.k), self.p("base.png"))
             no = no if still else no[:PICS]                      # 7本目からは、six() が止まった絵を動かす
             pick = [o for chat in jload(self.p("orders.json")) for o in chat if o["no"] in no]
-            body = "\n".join(f"場面{o['no']:02d} → {self.p(folder, '%02d' % o['no'])}.{'png' if still else 'mp4'}" + ("" if still else f"（{o['sec'] + .3:.1f}秒より長く。もとの絵: {self.p('stills', '%02d' % o['no'])}.*）") + (f"（見本に渡す絵 images: {self.p('figs', 'cut_%02d.png' % o['no'])}）" if still and o.get("fig") else "") + f"\n  {o['still'].replace(prompts.BASE + prompts.LOW + prompts.WORLD, '') if still else o['motion'].replace(prompts.STILL, '')}" for o in pick)
+            body = "\n".join(f"場面{o['no']:02d} → {self.p(folder, '%02d' % o['no'])}.{'png' if still else 'mp4'}" + ("" if still else f"（{min(o['sec'] + .3, CLIP_MAX):.1f}秒より長く。もとの絵: {self.p('stills', '%02d' % o['no'])}.*）") + (f"（見本に渡す絵 images: {self.p('figs', 'cut_%02d.png' % o['no'])}）" if still and o.get("fig") else "") + f"\n  {o['still'].replace(prompts.BASE + prompts.LOW + prompts.WORLD, '') if still else o['motion'].replace(prompts.STILL, '')}" for o in pick)
             ref = f"出る人の基準の絵: {self.p('base.png')}（無ければ先に1枚作ってここに置き、全部の場面で見本に使う）。" if still else f"動画の道具は、1回の返事で全部同時に呼ぶ（1回の頼みで6本まで）。その同じ返事の中で、続けてこれも動かして待つ: {sys.executable} {os.path.join(HERE, 'run.py')} nap 100\n"
             same = f"どの場面の文にも、頭にこれを付ける：{prompts.BASE + prompts.LOW + prompts.WORLD if still else prompts.STILL}\n"
             run = f"{sys.executable} {os.path.join(HERE, 'run.py')}"
@@ -612,7 +615,8 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         if bad and bad[0].startswith(("まだ", "見た後")):
             review.ask(kind, files, self.d, extra)
             if kind != "yakki":                                  # 1枚の一覧にして見せる（1つずつ開くと、そのたびに全部読み直す）
-                also = [*also, review.sheet(files, self.p(f"sheet_{kind}.jpg"), 12 if kind == "moved" else 1)]
+                base = [self.p("base.png")] if os.path.exists(self.p("base.png")) else []
+                also = [*also, review.sheet([*base, *files], self.p(f"sheet_{kind}.jpg"), 12 if kind == "moved" else 1)]
             raise Wait(self.give(f"review_{kind}", f"{self.p(f'ask_{kind}.json')} を読み、書いてある通りに見て、{self.p(f'review_{kind}.json')} に答えを置く。直さない。作った担当がしてはいけない。", [self.p(f"ask_{kind}.json")] + ([*files, self.p("article.txt"), os.path.join(HERE, "checks", "review_yakki.md")] if kind == "yakki" else []) + list(also), see=True))
         if bad:
             self.ruling("\n".join(bad))
@@ -634,7 +638,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 photo.panel(im, s["end"] - s["start"], self.p("clips", f"{i:02d}.mp4"))
         self.need("clips", "合格した絵を動かす")
         sc = jload(self.p("scenes.json"))
-        short = [f"場面{i + 1}: {join.dur(c):.1f}秒しかない（{s['end'] - s['start']:.1f}秒要る）" for i, (s, c) in enumerate(zip(sc, self.files("clips"))) if join.dur(c) + .04 < s["end"] - s["start"]]
+        short = [f"場面{i + 1}: {join.dur(c):.1f}秒しかない（{s['end'] - s['start']:.1f}秒要る）" for i, (s, c) in enumerate(zip(sc, self.files("clips"))) if join.dur(c) * (join.SLOW if self.k == "song" else 1) + .04 < s["end"] - s["start"]]
         if short:
             raise Bad("\n".join(short))
 
@@ -688,6 +692,8 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         post = {"kind": self.k, "folder": self.d, "sha": sha(self.p("final.mp4")), "title": c["title"], "caption": f"{cap}\n{url}\n#PR" + "".join(" #" + t for t in tags), "posted": None}
         jsave(post, self.p("post.json")); self.tool("check_post.py", self.p("post.json"))
         jsave(post, os.path.join(stock, os.path.basename(self.d) + ".json"))
+        if os.path.exists(self.p("base.png")) and not settings.cast(self.k):   # 次の動画も、同じ人にする
+            settings.face(self.k, self.p("base.png"))
 
     # ---- 進める ----
     def go(self):
@@ -756,6 +762,23 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                     os.replace(p, self.p(f, "old_" + os.path.basename(p)))
         self.s["redone"], self.s["at"] = nums, STAGES.index("止まった絵")
         return self.end(f"場面 {nums} だけ作り直す。ほかの場面と音はそのまま使う", 0)
+
+    def recast(self):
+        """人や絵の感じを変えて、絵だけを最初から作り直す。台本（歌詞）、声（曲）は使い回す。前の物は old_ に残す"""
+        if "声" not in self.s["ok"]:
+            return self.end("まだ声（曲）が無い。run.py go で進む", 1)
+        o = self.p("old_" + time.strftime("%Y%m%d_%H%M%S")); os.makedirs(o)
+        for f in [*map(self.p, ("stills", "clips", "base.png", "scenes.json", "song_scenes.json", "orders.json", "review_stills.json", "review_moved.json", "final.mp4", "post.json")), os.path.join(WORK, "stock", os.path.basename(self.d) + ".json")]:
+            if os.path.exists(f):
+                os.replace(f, os.path.join(o, ("stock_" if "stock" in f.split(os.sep)[-2:] else "") + os.path.basename(f)))
+        if self.k == "song":
+            c = jload(self.p("script.json")); c["lines"] = [{k: v for k, v in x.items() if k not in ("scene", "same")} for x in c["lines"]]; jsave(c, self.p("script.json"))
+            self.s["script"] = self.s["lyric"] = sha(self.p("script.json"))
+        self.s["ok"] = {k: v for k, v in self.s["ok"].items() if k in ("台本", "声")}; self.s["fix"] = {}
+        for k in ("redone", "soft", "stop", "again"):
+            self.s.pop(k, None)
+        self.s["at"] = STAGES.index("テロップ")
+        return self.go()
 
     def end(self, msg, code):
         jsave(self.s, self.sp); print(msg)
@@ -837,6 +860,8 @@ if __name__ == "__main__":
         if a[0] == "place":                                      # 絵を作る担当が使う。置くだけで、次の段へは進まない
             print("置いた。「できた」とだけ返す"); sys.exit(0)
         sys.exit(j.go())
+    if a[0] == "recast":
+        held = lock(a[1]); sys.exit(Job(a[1]).recast())
     if a[0] == "redo":
         sys.exit(Job(a[1]).redo([int(x) for x in a[2].split(",")]))
     sys.exit(Job(a[1]).go())

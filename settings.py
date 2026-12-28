@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """設定：使用者に1つずつ聞いて覚える。動画の事は作る前、投稿の事は動画がたまった後。
 python settings.py next            次に聞く事を1つ出す
+python settings.py face 種類 絵の場所  いつも出る人を、この絵の人にする
 python settings.py set 項目 値 [種類]  覚える（例: set ref ABC123 ／ set voice auto blog）。ref=ABC123 や blog.voice=auto の形でもよい
 """
-import json, os, re, sys
+import json, os, re, shutil, sys, time
 
 # 一時置き場。Muse の /tmp は 512MB しか無く、道具を入れる時も動画を作る時もあふれるので、広い所を使う
 TMP = os.path.join(os.path.expanduser("~"), ".cache", "visis-tmp")
@@ -32,6 +33,29 @@ ASK = [
 ]
 VOICES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "voices.json"), encoding="utf-8"))["声"]
 SKIP = {("song", "voice"), ("song", "bgm")}                      # 歌はSunoの曲だけ
+
+
+CAST = os.environ.get("VISIS_CAST", os.path.join(os.path.dirname(os.path.abspath(__file__)), "my-cast"))
+EITHER = ("look", "back")                                        # 全部同じでも、種類ごとに変えてもよい
+
+
+def cast(kind):
+    """その種類にいつも出る人の絵。1本ごとに描き直すと、同じ言葉で頼んでも別の人になる。無ければ None"""
+    p = os.path.join(CAST, f"{kind}.png")
+    return p if os.path.exists(p) else None
+
+
+def face(kind, src=None):
+    """いつも出る人の絵を決める。src が無ければ、今の絵を外す（次の1本で新しく決まる）"""
+    if kind not in KINDS:
+        raise ValueError(f"種類は {'、'.join(KINDS)} のどれかです")
+    from PIL import Image
+    im = Image.open(src).convert("RGB") if src else None
+    os.makedirs(CAST, exist_ok=True)
+    if cast(kind):
+        os.replace(cast(kind), os.path.join(CAST, f"old_{kind}_{time.strftime('%Y%m%d_%H%M%S')}.png"))
+    if im:
+        im.save(os.path.join(CAST, f"{kind}.png"))
 
 
 def places(v):
@@ -84,20 +108,29 @@ def put(key, v, kind=None):
     per = {a[0]: a[1] for a in ASK}
     if key not in per:
         raise ValueError(f"知らない項目: {key}。使えるのは {'、'.join(per)}")
-    if per[key] != bool(kind) or (kind and kind not in KINDS):
+    if per[key] != bool(kind) and not (kind and key in EITHER) or (kind and kind not in KINDS):
         raise ValueError(f"{key} は" + ("種類も書きます。例: set " + key + " 値 blog" if per[key] else "種類を書きません"))
     if key == "kinds" and isinstance(v, str):
         v = v.split(",")
     bad = check(key, v)
     if bad:
         raise ValueError(bad)
-    s = load()
+    s = load(); was = (s.get(kind, {}) if kind else s).get(key)
     (s.setdefault(kind, {}) if kind else s)[key] = v
+    if key in ("character", "look") and was not in (None, v):    # 人や絵の感じを変えたら、前の人の絵は使わない
+        for k in [kind] if kind else KINDS:
+            if cast(k) and not (key == "look" and not kind and s.get(k, {}).get("look")):
+                face(k)
     json.dump(s, open(FILE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "set":
+    if sys.argv[1] == "face":                                    # face 種類 絵の場所：いつも出る人を、この絵の人にする
+        try:
+            face(sys.argv[2], sys.argv[3]); print("覚えました。この種類の動画は、いつもこの人が出ます")
+        except (ValueError, OSError) as e:
+            print("だめ:", e); sys.exit(1)
+    elif sys.argv[1] == "set":
         try:
             for x in [a.split("=", 1) for a in sys.argv[2:]] if "=" in sys.argv[2] else [sys.argv[2:5]]:
                 kind, _, key = x[0].rpartition(".")

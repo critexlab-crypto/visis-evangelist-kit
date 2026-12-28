@@ -15,7 +15,7 @@ NOT = re.compile("なければ|なきゃ|なくて|ない(?!ん?です?か)|じ�
 
 
 ITEMS = {"yakki": ["効き目", "病気や悩み", "約束", "ほかの会社", "中身", "つながり", "フック", MEAN],
-         "stills": ["テロップの所に顔や口が無い", "基準の絵と同じ人", "商品の場面だけ、商品の形と色と字が写真と同じ（ほかの場面の入れ物や紙は、無地でよい。商品の場面が1つも無い動画は、合格と答える）", "手や体がおかしくない", "絵の中に、文字化けや変な字が無い（容器の裏の細い横線は、字でなくてよい）", CLEAR, "白紙の紙や表、もやで消えた所が無い（裏を見せる場面で、容器の裏が真っ白でない。容器が透明でない。どの場面も同じ容器）"],
+         "stills": ["テロップの所に顔や口が無い", "基準の絵（一覧の BASE）と、どの場面も同じ人（顔、髪、年齢、絵の感じ）", "商品の場面だけ、商品の形と色と字が写真と同じ（ほかの場面の入れ物や紙は、無地でよい。商品の場面が1つも無い動画は、合格と答える）", "手や体がおかしくない", "絵の中に、文字化けや変な字が無い（容器の裏の細い横線は、字でなくてよい）", CLEAR, "白紙の紙や表、もやで消えた所が無い（裏を見せる場面で、容器の裏が真っ白でない。容器が透明でない。どの場面も同じ容器）"],
          "moved": ["テロップが顔や口に重ならない", "人物が変わらない", "語り部の口が、話すように動いていない（声とずれて見えるので、閉じたままが正しい。歌と受け答え型は動いてよい）", "絵の中に、文字化けや変な字が無い（容器の裏の細い横線は、字でなくてよい）", CLEAR]}
 
 
@@ -95,7 +95,7 @@ def sheet(files, out, shots=1):
     with tempfile.TemporaryDirectory(dir=os.path.dirname(out)) as t:
         for n, f in enumerate(files, 1):
             if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
-                got.append((os.path.basename(f)[:2], Image.open(f).convert("RGB"))); continue
+                got.append(("BASE" if os.path.basename(f) == "base.png" else os.path.basename(f)[:2], Image.open(f).convert("RGB"))); continue
             sec = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], capture_output=True, text=True).stdout or 0)
             for k in range(shots):
                 at, p = sec * (k + .5) / shots, os.path.join(t, f"{n}_{k}.jpg")
