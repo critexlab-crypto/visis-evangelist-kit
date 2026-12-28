@@ -14,7 +14,9 @@ MEDIA = settings.MEDIA
 
 
 def items():
-    return [(p, json.load(open(p, encoding="utf-8"))) for p in sorted(glob.glob(os.path.join(WORK, "stock", "*.json")))]
+    """ためた動画。紹介コードが今の設定と違う物（コードを変える前に作った物）は、数に入れない。QRも古いままなので"""
+    a = [(p, json.load(open(p, encoding="utf-8"))) for p in sorted(glob.glob(os.path.join(WORK, "stock", "*.json")))]
+    return [(p, x) for p, x in a if x["posted"] or re.search(rf"[?&]ref={re.escape(str(settings.load().get('ref')))}(?![A-Za-z0-9_-])", x["caption"])]
 
 
 def save(p, x):
