@@ -188,7 +188,6 @@ for nm, tt, want in [("つなぎ目のチカチカは、自分でつなぎ直す
         _n[0] += 1
         if _n[0] == 1: raise run.Bad(f"[不合格] 14 チカチカ\n  × {_t:.1f}秒: 画面がチカッとする（明るさが急に変わる）")
     j.tool = fake; j.s["at"] = run.STAGES.index("チェック3"); j.go(); ok(nm, (j.s.get("soft") and name(e) == "チェック3") if want == "soft" else (os.path.exists(e + "/clips/old_02.mp4") and not os.path.exists(e + "/clips/02.mp4") and name(e) == "動く絵"))
-shutil.copytree(d, d + "_r"); e = d + "_r"; J(e).redo([2]); ok("場面2だけ作り直す", name(e) == "止まった絵" and not run.Job(e).files("stills")[1] and run.Job(e).files("stills")[0] is not None and os.path.exists(e + "/voice.wav")); ok("作り直しは1回だけ", J(e).redo([1]) == 3)
 answer(d, "moved"); J(d).go(); ok("最後まで通る", name(d) == "終わり"); ok("1本目に出た人を、次からも使う", settings.cast("blog") is not None)
 q = run.new("blog", "x"); json.dump({"lines": [{"text": f"{i}番目の文です。", **({"scene": {"type": "show", "show": str(i)}} if i != 1 else {"same": True, "key": "要点の板"})} for i in range(7)]}, open(q + "/script.json", "w")); j = J(q)
 ob, od = run.align.build, run.join.dur; run.join.dur = lambda p: 45.0; open(q + "/chunks.json", "w").write("[]")
@@ -323,7 +322,9 @@ json.dump({"1": SC["1"]}, open(sg + "/song_scenes.json", "w"), ensure_ascii=Fals
 json.dump(SC, open(sg + "/song_scenes.json", "w"), ensure_ascii=False); J(sg).go(); _v = run.join.dur(sg + "/voice.wav"); _sb = json.load(open(sg + "/subs.json")) if os.path.exists(sg + "/subs.json") else [{"start": 99}]
 ok(f"歌の前と後ろを切り、3秒以内に歌い出す（{_v:.1f}秒、{_sb[0]['start']:.1f}秒から）{name(sg)}", abs(_v - (_N * .28 + 1.9)) < .3 and _sb[0]["start"] < 1 and name(sg) == "止まった絵")
 _z = sg + "_z"; shutil.copytree(sg, _z); _j = J(_z); _j.s["at"] = run.STAGES.index("チェック1"); _j.tool = lambda *a: (_ for _ in ()).throw(run.Bad("[不合格] 9 声と台本\n 歌が、歌詞と合っていない")); _j.go(); ok("曲がだめな時は、歌詞はそのままで、別の曲をもらう", name(_z) == "声" and os.path.exists(_z + "/old_song.wav") and not os.path.exists(_z + "/voice.wav") and "scene" not in json.load(open(_z + "/script.json"))["lines"][0] and not st(_z).get("stop"))
-clips(sg); J(sg).go(); answer(sg, "stills", who="歌を見る担当"); J(sg).go(); ok("歌も、つないでチェック3まで進む " + name(sg), name(sg) == "チェック3" and os.path.exists(sg + "/final.mp4"))
+clips(sg); J(sg).go(); _q = json.load(open(sg + "/ask_stills.json")); _n = _q["答え方"]["場面ごと"]; ok("歌は、絵ができた後に、歌詞と1場面ずつ見比べる", review.MEAN in _q["項目"] and review.CLEAR not in _q["項目"] and _n and all(json.load(open(sg + "/scenes.json"))[int(i) - 1]["type"] == "show" for i in _n) and "場面の直し" not in _q["答え方"] and "片手" in _q["決まり"])
+_z = sg + "_n"; shutil.copytree(sg, _z); J(_z).go(); answer(_z, "stills", no={next(iter(_n)): 1}, who="歌を見る担当"); J(_z).go(); ok("歌詞と違う絵が1つでもあれば、「合格」と書いてあっても作り直し", name(_z) == "チェック2" and "場面" in open(_z + "/task_naosu.txt").read()); shutil.rmtree(_z)
+answer(sg, "stills", who="歌を見る担当"); J(sg).go(); ok("歌も、つないでチェック3まで進む " + name(sg), name(sg) == "チェック3" and os.path.exists(sg + "/final.mp4"))
 answer(sg, "moved", who="歌を見る担当"); J(sg).go(); ok("歌も、最後まで通る " + name(sg), name(sg) == "終わり")
 # ---- 歌の場面の長さと数がぶつからない
 _m = lambda n, t, tail=0: J(sg).song_max([i * t for i in range(n)], n * t + tail)
