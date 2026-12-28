@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""確かめる：一式がGitHubの物と同じか、道具がそろっているか、チェックが本当に止めるか。
+"""確かめる：一式の中身が一覧と同じか、道具がそろっているか、チェックが本当に止めるか。
 python verify.py          確かめる（全部だと数分。--quick で中身が同じかだけ）
 python verify.py --write  一覧を作る（置き場を作る人だけ）
 python 新しい一式/verify.py into 今の一式  新しい物に入れ替える。設定、読み方、作りかけの動画は残る
@@ -65,7 +65,7 @@ def same(net=True):
 def into(to):
     """この一式を、使っている一式に入れる。使用者の物（設定、読み方、work）は読みも消しもしない"""
     old, new = os.path.join(to, LIST), json.load(open(os.path.join(HERE, LIST)))
-    if same() or not os.path.exists(old):
+    if same(False) or not os.path.exists(old):
         print("入れ替えない: 新しい一式が壊れているか、入れる先が一式ではない"); return 1
     for f in json.load(open(old)):
         if f not in new and os.path.exists(os.path.join(to, f)):
@@ -81,7 +81,7 @@ def main():
         return into(os.path.abspath(os.path.expanduser(sys.argv[2])))
     if "--write" in sys.argv:
         json.dump(now(), open(os.path.join(HERE, LIST), "w"), indent=0, sort_keys=True); print("一覧を作りました"); return 0
-    bad = same()
+    bad = same(False)                                            # 外は見に行かない（Muse は許可のボタンで止まる）。新しい物を見に行くのは run.py new
     if "--quick" not in sys.argv:
         bad += [f"{c} が無い" for c in ("ffmpeg", "ffprobe") if not shutil.which(c)]
         for t in ("checks/tests/run_words_tests.py", "checks/tests/run_post_tests.py", "checks/tests/run_final_tests.py", "checks/tests/run_tests.py", "tests/e2e.py"):
