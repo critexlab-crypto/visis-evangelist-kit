@@ -307,7 +307,7 @@ align.char_times, v6_heard.lines_at, sys.modules["common"].load_audio = _ct, _la
 settings.put("kinds", "blog,song"); settings.put("character", "20代の女性", "song"); ok("歌の設定に、声と音楽は聞かない", not settings.missing(settings.load(), "before"))
 SL = ["成分表は、飾りじゃない", "多い順だと、誰も知らない", "小さい字でも、怖くない", "前の方だけ、見ればいい", "裏に返して、読んでいく", "一番前は、水が続く", "後ろに行けば、量が引く", "その次に来る、長い名", "買う前に見る、裏の文字", "肌の答えは、そこにある", "順番だけで、中身が分かる", "迷った時は、裏を見る"]
 SC = {"1": dict(type="show", cut="手に取る"), "3": dict(type="sing", shot="人の引き", show="夜の部屋で歌う"), "5": dict(type="show", cut="塗る"), "7": dict(type="sing", shot="顔の寄り", show="朝の庭で歌う"), "9": dict(type="show", cut="水で流す"), "11": dict(type="show", cut="泡で洗う")}
-sg = run.new("song", S); J(sg).go(); _t0 = open(sg + "/task_script.txt").read(); ok("歌の台本の頼みは、歌詞だけで、図も絵も頼まない", "書くのは歌詞だけ" in _t0 and "友だちに話すように" not in _t0 and "figs.jpg" not in _t0)
+sg = run.new("song", S); J(sg).go(); _t0 = open(sg + "/task_script.txt").read(); ok("悪く言う時の言い方は、話す動画と歌で同じ1文", run.WARUI in _t0 and run.WARUI in open(d + "/task_script.txt").read()); ok("歌の台本の頼みは、歌詞だけで、図も絵も頼まない", "書くのは歌詞だけ" in _t0 and "友だちに話すように" not in _t0 and "figs.jpg" not in _t0)
 def songscript(ls): script(sg, [(x, None) for x in ls], title="PR 成分表の歌"); c = json.load(open(sg + "/script.json")); c.pop("hooks", 0); c.pop("head", 0); c["story"] = ["a", "b", "c"]; json.dump(c, open(sg + "/script.json", "w"), ensure_ascii=False)
 _ly = lambda ls: "\n".join(run.Job.lyric(None, ls)); ok("良い歌詞は通る " + _ly(SL), not _ly(SL))
 ok("OKをもらった歌の韻は通る", not [b for q in (["答えたい", "入ってないかい", "足りない", "ちゃんと見なさい"], ["バリアが泣く", "ダメージが付く", "汚れはほどく", "力が効く"], ["悪夢が再来", "信じた時代", "危険のサイン", "もうバイバイ"]) for b in run.Job.lyric(None, q) if "そろって" in b])
