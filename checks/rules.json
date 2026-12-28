@@ -339,6 +339,6 @@
   "min_match": 0.6,
   "min_line": 0.3,
   "max_diff": 1.2,
-  "max_sec": 60
+  "max_sec": 50
  }
 }
