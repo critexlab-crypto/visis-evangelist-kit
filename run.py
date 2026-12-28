@@ -64,9 +64,9 @@ LYRIC = """記事 {art} を読み、歌詞を書いて {out} に置く。書く�
 形: {{"goal":"見た人が、何を分かるようになるか","example":"歌の中で見せる実物を1つ","story":["つかみ","わけ","答え"],"lines":[{{"text":"歌詞の1行","from":"article.txt の文を1字も変えずに写す"}}],"title":"PR ...","caption":"...","evidence":[]}}
 **良い歌詞の基準**（足りない物は、書き直す）：
 ・**言う事は1つだけ**：先に story に、4行ごとの話を1文ずつ、3つ書く。つなげて読むと、1つの話になる事。記事の全部を入れない。story に要らない話は、良い話でも捨てる。
-・**12行。4行で1つの話**：1から4行目＝つかみ（見る人のふだんの場面か、え、そうなの？と思う事）、5から8行目＝そのわけ、9から12行目＝サビ（答え。最後の2行で、この歌で一番言いたい事を言い切る）。
+・**12行。4行で1つの話**：1から4行目＝つかみ（見る人のふだんの場面か、え、そうなの？と思う事）、5から8行目＝そのわけ、9から12行目＝サビ（答え。新しい物の話を出さず、前の8行とstoryにある物だけで締める。最後の2行で、この歌で一番言いたい事を言い切る）。
 ・**1行が1つの文で、絵が浮かぶ**：「前半、後半」を「、」で分け、合わせて7字から16字。「〜すれば、〜になる」「〜は、〜だ」のように、前半と後半で意味がつながる。名前だけの行（「〜という、〜層」「〜のために、〜剤」）は書かない。
-・**韻**：4行のうち3行は、終わりの2音の響き（たい、ない、かい）か、終わりの1字（泣く、付く、ほどく）をそろえる。「ない」で終わる行は、歌の全部で4行まで（「〜ない」ばかりは、韻でなく、暗い歌になる）。
+・**韻**：4行のうち3行は、終わりの2音の響き（たい、ない、かい）か、終わりの1字（泣く、付く、ほどく）をそろえる。同じ言葉で終わる行は、4行に2つまで（「溶かす」「溶かす」「溶かす」は、韻ではなく繰り返し）。「ない」で終わる行は、歌の全部で4行まで（「〜ない」ばかりは、韻でなく、暗い歌になる）。
 ・**どの行も、前の行を受ける**。急に別の物の話を入れない。同じ事を言い直さない。同じ大事な言葉は3行まで。
 ・{warui}
 ・**耳で1回聞いて分かる言葉だけ**。声に出して読み、ふつうの日本語で言わない縮め方（「守るで決まる」「壁を一時溶かす」）は直す。むずかしい名前は2つまで。説明の行は作らない。「〜だよ」「〜してね」の話しかけは3行まで。
@@ -274,7 +274,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         bad += [f"{k} が無い（{w}）" for k, w in (("goal", "見た人が、今日から何をできるようになるか"), ("example", "見せる実物の例を1つ"), *([("story", "4行ごとの話を1文ずつ、3つ")] if self.k == "song" else [])) if not c.get(k)]
         n = [len(split.norm(t)) for t in L]
         if self.k == "song":
-            bad += self.lyric(L)
+            bad += self.lyric(L, c.get("story") or ())
         if self.k == "talk":
             same = [w for w in re.findall(r"[一-龥]{2,}|[ァ-ヴー]{3,}|[A-Za-z]{3,}", c["title"]) if w in L[0] and w != "PR"]
             ask = re.search(r"[？?]|ません|実は|じつは|知らない|違|なのに|損", L[0])
@@ -306,7 +306,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         """場面分けの決まり"""
         return figs.check(c["lines"], figs.count(self.d), c.get("photo_only")) + prompts.look(self.k, c["lines"]) + v11_glyph.check([t for x in c["lines"] for t in (x.get("scene") or {}).get("board") or []]) + ([] if "scene" in c["lines"][0] else ["最初の文に場面が無い"])
 
-    def lyric(self, L):
+    def lyric(self, L, story=()):
         """歌詞の形：長さがそろい、韻を踏み、同じ言葉ばかりでなく、話し言葉でない"""
         import v6_heard
         n, bad = [len(split.norm(t)) for t in L], []
@@ -332,6 +332,15 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         no = [t for t in L if re.search("ない[。]?$", t)]
         if len(no) > 4:
             bad.append(f"「ない」で終わる行が{len(no)}行ある（4行まで）。「〜になる」「〜が泣く」のように、見える姿で言う")
+        half = lambda t: re.split("[、 　]", t.strip("、。"))
+        for i in range(0, len(L), 4):
+            w = [[k.surface for k in split._t.tokenize(half(t)[-1])][-1] for t in L[i:i + 4]]
+            bad += [f"歌詞の{i + 1}行目からの4行で、「{x}」で終わる行が{w.count(x)}行ある（2行まで）。響きの同じ、別の言葉にする" for x in dict.fromkeys(w) if w.count(x) > 2 and x != "ない"]
+        front = "".join(L[:8]) + "".join(story)
+        for t in L[8:]:                                          # サビで、急に別の物の話が出ていないか
+            m = re.match("(.+?)[はも]$", half(t)[0]); x = [w for w in re.findall("[一-龥]{2,}|[ァ-ヴー]{3,}", m.group(1)) if w not in ("近道", "秘密", "今日", "今夜", "毎日", "自分")] if m else []
+            if x and not any(c in front for c in (x[-1] if re.match("[一-龥]", x[-1]) else [x[-1]])):
+                bad.append(f"サビに、前の8行にも story にも無い「{x[-1]}」の話が出ている: 「{t}」。この歌の話で締める")
         for i in range(0, len(L), 4):
             e = [tail(t) for t in L[i:i + 4]]
             if len(e) == 4 and max(sum(x[k] == y[k] for y in e) for x in e for k in (0, 1)) < 3:
