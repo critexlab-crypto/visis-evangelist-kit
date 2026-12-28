@@ -4,7 +4,7 @@ import json, os, shutil, subprocess, sys, tempfile, time
 import numpy as np
 from PIL import Image
 K = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-T = tempfile.mkdtemp(); os.environ.update(VISIS_KIT_URL="", VISIS_WORK=T, VISIS_SETTINGS=T + "/s.json", VISIS_TTS=f"{sys.executable} {K}/tests/tts_stub.py --voice {{voice}} --in {{text}} --out {{out}}")
+T = tempfile.mkdtemp(); os.environ.update(VISIS_KIT_URL="", VISIS_WORK=T, VISIS_SETTINGS=T + "/s.json", VISIS_CAST=T + "/cast", VISIS_TTS=f"{sys.executable} {K}/tests/tts_stub.py --voice {{voice}} --in {{text}} --out {{out}}")
 sys.path.insert(0, K)
 import align, post, review, run, settings
 import datetime as D
@@ -189,7 +189,7 @@ for nm, tt, want in [("つなぎ目のチカチカは、自分でつなぎ直す
         if _n[0] == 1: raise run.Bad(f"[不合格] 14 チカチカ\n  × {_t:.1f}秒: 画面がチカッとする（明るさが急に変わる）")
     j.tool = fake; j.s["at"] = run.STAGES.index("チェック3"); j.go(); ok(nm, (j.s.get("soft") and name(e) == "チェック3") if want == "soft" else (os.path.exists(e + "/clips/old_02.mp4") and not os.path.exists(e + "/clips/02.mp4") and name(e) == "動く絵"))
 shutil.copytree(d, d + "_r"); e = d + "_r"; J(e).redo([2]); ok("場面2だけ作り直す", name(e) == "止まった絵" and not run.Job(e).files("stills")[1] and run.Job(e).files("stills")[0] is not None and os.path.exists(e + "/voice.wav")); ok("作り直しは1回だけ", J(e).redo([1]) == 3)
-answer(d, "moved"); J(d).go(); ok("最後まで通る", name(d) == "終わり")
+answer(d, "moved"); J(d).go(); ok("最後まで通る", name(d) == "終わり"); ok("1本目に出た人を、次からも使う", settings.cast("blog") is not None)
 q = run.new("blog", "x"); json.dump({"lines": [{"text": f"{i}番目の文です。", **({"scene": {"type": "show", "show": str(i)}} if i != 1 else {"same": True, "key": "要点の板"})} for i in range(7)]}, open(q + "/script.json", "w")); j = J(q)
 ob, od = run.align.build, run.join.dur; run.join.dur = lambda p: 45.0; open(q + "/chunks.json", "w").write("[]")
 run.align.build = lambda *x: ([], [0, 5, 10, 17, 24, 31, 38]); j.st_テロップ()
@@ -325,6 +325,13 @@ ok(f"歌の前と後ろを切り、3秒以内に歌い出す（{_v:.1f}秒、{_s
 _z = sg + "_z"; shutil.copytree(sg, _z); _j = J(_z); _j.s["at"] = run.STAGES.index("チェック1"); _j.tool = lambda *a: (_ for _ in ()).throw(run.Bad("[不合格] 9 声と台本\n 歌が、歌詞と合っていない")); _j.go(); ok("曲がだめな時は、歌詞はそのままで、別の曲をもらう", name(_z) == "声" and os.path.exists(_z + "/old_song.wav") and not os.path.exists(_z + "/voice.wav") and "scene" not in json.load(open(_z + "/script.json"))["lines"][0] and not st(_z).get("stop"))
 clips(sg); J(sg).go(); answer(sg, "stills", who="歌を見る担当"); J(sg).go(); ok("歌も、つないでチェック3まで進む " + name(sg), name(sg) == "チェック3" and os.path.exists(sg + "/final.mp4"))
 answer(sg, "moved", who="歌を見る担当"); J(sg).go(); ok("歌も、最後まで通る " + name(sg), name(sg) == "終わり")
+# ---- いつも同じ人
+Image.new("RGB", (720, 1280), (10, 20, 200)).save(T + "/char.png"); settings.face("song", T + "/char.png"); _px = lambda p: Image.open(p).convert("RGB").getpixel((5, 5))
+_o = subprocess.run([sys.executable, K + "/run.py", "recast", sg], capture_output=True, text=True); ok("人を変えると、曲と歌詞はそのままで、場面から決め直す", name(sg) == "テロップ" and os.path.exists(sg + "/voice.wav") and not os.path.exists(sg + "/final.mp4") and not os.path.exists(T + "/stock/" + os.path.basename(sg) + ".json") and "scene" not in json.load(open(sg + "/script.json"))["lines"][0])
+json.dump({"1": SC["1"], "4": SC["3"], "7": SC["5"], "10": SC["7"]}, open(sg + "/song_scenes.json", "w"), ensure_ascii=False); J(sg).go(); ok("決めた人の絵を、そのまま基準に使う（新しく描かない）", name(sg) == "止まった絵" and _px(sg + "/base.png") == (10, 20, 200) and "base.png" in open(sg + "/task_make1.txt").read())
+ok("歌の場面は10秒まで", max(x["end"] - x["start"] for x in json.load(open(sg + "/scenes.json"))) > 8.2); clips(sg, 8); J(sg).go(); ok("見る担当の一覧に、基準の絵も入る", Image.open(sg + "/sheet_stills.jpg").size[0] == 330 * 5 and "BASE" in open(sg + "/ask_stills.json").read()); answer(sg, "stills", who="歌を見る担当"); J(sg).go(); ok("8秒の動く絵が、10秒までの場面に合う " + name(sg), name(sg) == "チェック3"); answer(sg, "moved", who="歌を見る担当"); J(sg).go(); ok("作り直しも、最後まで通る", name(sg) == "終わり")
+settings.put("character", "50代の女性", "song"); ok("人の設定を変えたら、前の人の絵は使わない", settings.cast("song") is None and any(x.startswith("old_song") for x in os.listdir(settings.CAST)))
+settings.put("look", "3Dアニメ", "song"); ok("絵の感じは、種類ごとに変えられる", run.Job(sg).set()["look"] == "3Dアニメ" and settings.load()["look"] == "模型")
 align.song_cut.__defaults__ = (lambda p, s: ([10 + i for i in range(_N)], [10.5 + i for i in range(_N)]),)
 try: align.song_cut(sg + "/song.wav", SL, sg + "/x.wav"); ok("長すぎる歌は止まる", False)
 except ValueError: ok("長すぎる歌は止まる", True)
