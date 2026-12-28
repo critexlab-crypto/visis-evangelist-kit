@@ -746,7 +746,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                     self.s["stop"] = f"「{name}」が、1回直しても不合格\n{e}"
                     return self.end("止めました。もう直さない。使用者に聞く:\n" + self.s["stop"], 3)
                 n = {"テロップ": "script.json", "チェック1": "script.json", "台本のチェック": "script.json", "薬機法と中身": "script.json", "チェック2": "stills", "動く絵": "clips", "チェック3": "clips"}.get(name)
-                how = "\n" + self.give("naosu", (f"歌詞を、story から頭まで書き直す（だめな行だけを言い換えると、流れと韻が壊れる）。一番言いたい事は、弱めずに残す。基準は {self.p('task_script.txt')} のまま。直した物は、同じ名前で {self.p(n)} に置く。" if self.k == "song" and name == "薬機法と中身" else f"だめな所と、それに合わせて前後だけを直す。「言い換え」があれば、その通りにする。ほかは変えない。直した物は、同じ名前で {self.p(n)} に置く。") + f"\nだめな所:\n{e}" + ("" if n == "script.json" or not os.path.exists(self.p("orders.json")) else "\n" + self.orders_of(sorted({int(x) for x in re.findall(r"場面0?(\d+)", str(e))}))), [], ["だめと言われた所が、本当に直ったか", "直した所の前後が、おかしくなっていないか"], n == "script.json") if n else ""
+                how = "\n" + self.give("naosu", (f"だめと言われた4行を、まとめて書き直す（1行だけの言い換えは、流れと韻が壊れる）。良かった4行は残す。話の筋がだめな時は、story から直す。一番言いたい事は、弱めずに残す。基準は {self.p('task_script.txt')} のまま。直した物は、同じ名前で {self.p(n)} に置く。" if self.k == "song" and name == "薬機法と中身" else f"だめな所と、それに合わせて前後だけを直す。「言い換え」があれば、その通りにする。ほかは変えない。直した物は、同じ名前で {self.p(n)} に置く。") + f"\nだめな所:\n{e}" + ("" if n == "script.json" or not os.path.exists(self.p("orders.json")) else "\n" + self.orders_of(sorted({int(x) for x in re.findall(r"場面0?(\d+)", str(e))}))), [], ["だめと言われた所が、本当に直ったか", "直した所の前後が、おかしくなっていないか"], n == "script.json") if n else ""
                 back = {"テロップ": "台本のチェック", "チェック1": "台本のチェック", "チェック3": "動く絵"}.get(name)
                 if back:                                         # だめな所を作った段まで戻って、もう一度見てもらう
                     self.s["at"] = STAGES.index(back)
