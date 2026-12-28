@@ -6,9 +6,9 @@ python run.py go フォルダ                                 できる所まで
 進める役は、出た段の仕事を自分でする。「見る担当1人に頼む」と出た時だけ、新しい担当を1人立てる。
 python run.py mite フォルダ                               下見（作った担当が、出す前に自分で使う）
 python run.py again フォルダ                              止まった所から続ける（使用者が「続けて」と言った時。1本に1回だけ）
+python run.py rescene フォルダ                            歌の場面を変える（使用者が「直して」と言った時。先に song_scenes.json を直す）
 python run.py place フォルダ stills 1=場所 ...               絵を作る担当が、できた絵を置く（次の段へは進まない）
 python run.py put フォルダ stills 1=場所 2=場所 ...         できた絵（動く絵は clips）を渡して、次の段まで進む
-python run.py redo フォルダ 場面の番号,...                だめな場面だけ作り直す（1本に1回だけ）
 """
 import fcntl, glob, hashlib, json, os, re, shutil, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -138,7 +138,7 @@ class Job:
     def ruling(self, text):
         """不合格を、止めるか、1回直した後なら出すか決める。薬機法、PR、QR、名前、中身の間違い、壊れた動画は、必ず止める。"""
         name, f = STAGES[self.s["at"]], self.s["fix"].get(STAGES[self.s["at"]], [])
-        soft = {"台本のチェック": "最初の1文が|1文が長い", "薬機法と中身": "つながり:|フック:|" + re.escape(review.MEAN) + ":", "チェック1": r"\[不合格\] (8|9|22) ", "チェック2": "|".join(re.escape(x) + ":" for x in review.ITEMS["stills"] if not x.startswith("商品")), "チェック3": r"\[不合格\] (14|16|19) |" + "|".join(re.escape(x) + ":" for x in review.ITEMS["moved"])}.get(name)
+        soft = {"台本のチェック": "最初の1文が|1文が長い", "薬機法と中身": "つながり:|フック:|" + re.escape(review.MEAN) + ":", "チェック1": r"\[不合格\] (8|9|22) ", "チェック2": "|".join(re.escape(x) + ":" for x in [review.MEAN, *review.ITEMS["stills"]] if not x.startswith("商品")), "チェック3": r"\[不合格\] (14|16|19) |" + "|".join(re.escape(x) + ":" for x in review.ITEMS["moved"])}.get(name)
         ng = [x for x in text.splitlines() if x.startswith("[不合格]")] or [x for x in text.splitlines() if x.strip()]
         if not f or self.seen(name) in f or not soft or not all(re.match(soft, x) for x in ng) or "調べられない" in text:
             raise Bad(text)
@@ -496,7 +496,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
 形: {{"1":{{場面}},"3":{{場面}}}}（番号は、その場面が始まる行。次の番号の行まで、同じ場面が続く）。場面は{PICS}つまで、1つは{lim}秒まで。
 歌詞と、歌う時刻:
 """ + "\n".join(f"{i}. {a:.1f}〜{b:.1f}秒 {x['text']}" for i, (x, a, b) in enumerate(zip(L, starts, ts), 1)) + """
-**1行目は説明の絵**。人が歌う場面は {"type":"sing","shot":"人の引き","show":"場所、しぐさ"} で3つまで。shot は「顔の寄り」「人の引き」「横から」。場面ごとに場所を変える。人の顔、髪、服は、人の設定と基準の絵のまま変えない。残りは、その行の言っている物が見える説明の絵。歌詞が「両手」「2つ」と言う時は、絵も同じ数にする。
+**1行目は説明の絵**。人が歌う場面は {"type":"sing","shot":"人の引き","show":"場所、しぐさ、表情"} で3つまで。shot は「顔の寄り」「人の引き」「横から」。場面ごとに場所を変える。人の顔、髪、服は、人の設定と基準の絵のまま変えない。残りは、その行の言っている物が見える説明の絵。歌詞が「両手」「2つ」と言う時は、絵も同じ数にする。
 """ + (f"""説明の絵は、記事の図（figs.jpg、{n_}枚）に合う物があれば使う：{{"type":"show","fig":1,"part":"図のどこの何が、どうなっているか","at":[左,上,右,下],"move":"どう動くか"}}。at は赤い目盛りの %。字、記号、人は囲まない。無ければ cut：
 """ if n_ else """説明の絵：{"type":"show","cut":"絵の型"}。同じ型は1回だけ：
 """) + "\n".join(f"・{w} → {k}" for k, (w, _, _) in prompts.CUTS.items()) + """
@@ -759,17 +759,6 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
               "チェック3": [self.p("final.mp4")], "チェック1": [self.p("voice.wav"), self.p("subs.json")]}.get(name, [])
         return "".join(sha(f) for f in fs if f and os.path.exists(f))
 
-    def redo(self, nums):
-        """だめな場面だけ消して、そこからやり直す。合格した場面と音は使い回す。"""
-        if self.s.get("redone"):
-            return self.end("場面の作り直しは1本に1回だけ。使用者に聞く", 3)
-        for n in nums:
-            for f in ("stills", "clips"):
-                for p in glob.glob(self.p(f, f"{n:02d}.*")):
-                    os.replace(p, self.p(f, "old_" + os.path.basename(p)))
-        self.s["redone"], self.s["at"] = nums, STAGES.index("止まった絵")
-        return self.end(f"場面 {nums} だけ作り直す。ほかの場面と音はそのまま使う", 0)
-
     def rescene(self):
         """歌の場面を変える（使用者が「直して」と言った時）。song_scenes.json を直してから動かす。変わった場面の絵だけ作り直し、ほかの絵と曲は使い回す"""
         if self.k != "song" or "声" not in self.s["ok"]:
@@ -778,7 +767,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         self.s["script"] = self.s["lyric"] = sha(self.p("script.json")); self.s["fix"] = {}
         for p in glob.glob(self.p("clips", "old_*")):            # 新しい頼みなので、動く絵の6本は数え直す
             os.replace(p, self.p("clips", "past_" + str(time.time_ns()) + "_" + os.path.basename(p)))
-        for k in ("redone", "soft", "stop", "again"):
+        for k in ("soft", "stop", "again"):
             self.s.pop(k, None)
         self.s["at"] = STAGES.index("テロップ")
         return self.go()
@@ -795,7 +784,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             c = jload(self.p("script.json")); c["lines"] = [{k: v for k, v in x.items() if k not in ("scene", "same")} for x in c["lines"]]; jsave(c, self.p("script.json"))
             self.s["script"] = self.s["lyric"] = sha(self.p("script.json"))
         self.s["ok"] = {k: v for k, v in self.s["ok"].items() if k in ("台本", "声")}; self.s["fix"] = {}
-        for k in ("redone", "soft", "stop", "again"):
+        for k in ("soft", "stop", "again"):
             self.s.pop(k, None)
         self.s["at"] = STAGES.index("テロップ")
         return self.go()
@@ -838,11 +827,9 @@ if __name__ == "__main__":
         j = Job(a[1]); j.s["at"] = max([i for i, n in enumerate(STAGES) if "チェック" in n and i <= j.s["at"]] or [0]); jsave(j.s, j.sp)
     if a[0] == "mite":
         sys.exit(Job(a[1]).mite())
-    if a[0] == "sheet":
-        j = Job(a[1]); print("この1枚を見る: " + review.sheet([f for f in j.files(a[2]) if f], j.p(f"sheet_{a[2]}.jpg"), 3 if a[2] == "clips" else 1)); sys.exit(0)
     if a[0] == "nap":
         time.sleep(min(int(a[1]), 110)); print("待った。できた物を置く"); sys.exit(0)
-    if a[0] in ("go", "put", "place", "again", "redo"):
+    if a[0] in ("go", "put", "place", "again"):
         held = lock(a[1])
     if a[0] == "wait" and a[2] == "make":                        # 絵を作る担当の絵が全部そろうまで待って、そのまま次の段へ
         for _ in range(int(os.environ.get("VISIS_WAIT", 270)) // 2 + 1):
@@ -884,6 +871,4 @@ if __name__ == "__main__":
         held = lock(a[1]); sys.exit(Job(a[1]).recast())
     if a[0] == "rescene":
         held = lock(a[1]); sys.exit(Job(a[1]).rescene())
-    if a[0] == "redo":
-        sys.exit(Job(a[1]).redo([int(x) for x in a[2].split(",")]))
     sys.exit(Job(a[1]).go())
