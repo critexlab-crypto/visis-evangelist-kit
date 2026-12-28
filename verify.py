@@ -32,8 +32,8 @@ def get(name):
     raise RuntimeError(f"置き場につながらない（{err}）")
 
 
-def want_list():
-    return json.loads(get(LIST)) if URL else json.load(open(os.path.join(HERE, LIST)))
+def want_list(net=True):
+    return json.loads(get(LIST)) if URL and net else json.load(open(os.path.join(HERE, LIST)))
 
 
 def repair():
@@ -46,6 +46,7 @@ def repair():
     for f, b in new.items():
         if hashlib.sha256(b).hexdigest() != want[f]:
             raise RuntimeError(f"取ってきた物が一覧と違う: {f}")
+    json.dump(want, open(os.path.join(HERE, LIST), "w"), indent=0, sort_keys=True)
     for f, b in new.items():
         os.makedirs(os.path.dirname(os.path.join(HERE, f)) or HERE, exist_ok=True)
         open(os.path.join(HERE, f), "wb").write(b)
@@ -55,9 +56,9 @@ def repair():
     return done
 
 
-def same():
-    """置き場（GitHub）の一覧と、今の中身を比べる。違う物の一覧を返す"""
-    a, want = now(), want_list()
+def same(net=True):
+    """置き場（GitHub）の一覧と、今の中身を比べる。違う物の一覧を返す。net=False は、手元の一覧と比べる"""
+    a, want = now(), want_list(net)
     return [f"中身が違う／無い: {f}" for f, h in want.items() if a.get(f) != h] + [f"余分なファイル: {f}" for f in a if f not in want]
 
 

@@ -17,12 +17,21 @@ import verify
 
 
 def guard(a):
-    """ほかのプログラムを読む前に、毎回、置き場（GitHub）の物と同じか見る。違えば自動で取り直して続ける"""
-    try:
-        bad = verify.same()
+    """ほかのプログラムを読む前に、毎回、中身が一覧と同じか見る。違えば自動で取り直して続ける。
+    置き場（GitHub）を見に行くのは、新しい動画を始める時の1回だけ（Muse は、外を見るたびに許可のボタンを出す）。つながらない時は、手元の一覧で見る"""
+    def fix(net):
+        bad = verify.same(net)
         if bad and not os.environ.get("VISIS_FIXED") and verify.repair():
             print("一式が置き場の物と違ったので、自動で取り直しました。続けます:\n" + "\n".join(bad), flush=True)
             sys.exit(subprocess.run([sys.executable, *sys.argv], env={**os.environ, "VISIS_FIXED": "1"}).returncode)
+        return bad
+    if a[:1] == ["new"]:
+        try:
+            fix(True)
+        except RuntimeError as e:
+            print(f"置き場を見られないので、手元の一式で進めます（{e}）", flush=True)
+    try:
+        bad = fix(False)
     except RuntimeError as e:
         bad = [str(e)]
     if bad:
