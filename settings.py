@@ -11,6 +11,7 @@ os.makedirs(TMP, exist_ok=True)
 os.environ["TMPDIR"] = TMP
 
 KINDS = {"blog": "ブログ", "skinbook": "肌図鑑", "song": "歌", "talk": "受け答え型"}
+MEDIA = {"instagram": ("インスタグラム", r"instagram\.com"), "threads": ("スレッズ", r"threads\.(net|com)"), "x": ("X", r"x\.com|twitter\.com"), "youtube": ("YouTube", r"youtube\.com|youtu\.be"), "tiktok": ("TikTok", r"tiktok\.com")}
 FILE = os.environ.get("VISIS_SETTINGS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "my-settings.json"))
 # 項目, 種類ごとか, いつ, 聞く言葉, 決めなかった時
 ASK = [
@@ -24,12 +25,18 @@ ASK = [
     ("look", False, "before", "絵の感じは、どんなのがいいですか？「模型」「リアル」のほか、「水彩画」「手描きの絵本」など、何でも言ってください。おまかせなら模型です。（AIへ：作品、作家、キャラクター、会社の名前は使わず、見た目の言葉に直して入れる）", "模型"),
     ("back", False, "before", "絵の背景は、どんなのがいいですか？部屋、色、光を、言葉で教えてください（例：夕方のあたたかいリビング）。おまかせなら、白と木の明るい部屋です。", "白と木"),
     ("card_word", False, "before", "動画の終わりに出す一言を、10字までで決めてください。どの話の動画にも同じ物が出るので、何の話でも合う言葉にします。おまかせなら、案を3つ出します。", "ask3"),
-    ("account", True, "after", "{k}の動画は、どのアカウントに出しますか？ほかの種類と同じでも、分けてもいいです。", None),
+    ("account", True, "after", "{k}の動画は、どこの、どのアカウントに出しますか？インスタグラム、スレッズ、X、YouTube、TikTok から、1つでも、いくつでも選べます。ほかの種類と同じでも、分けてもいいです。（AIへ：instagram=名前,x=名前 の形で入れる）", None),
+    ("see", False, "after", "動画を出す前に、1本ずつ自分で見ますか？「見る」なら、見て「いいよ」と言った物だけが出ます。「見ない」なら、検査に合格した物がそのまま出ます。おまかせなら「見る」です。", "見る"),
     ("every_days", True, "after", "{k}は、何日に1回出しますか？", None),
     ("time", True, "after", "{k}は、何時に出しますか？", None),
 ]
 VOICES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "voices.json"), encoding="utf-8"))["声"]
 SKIP = {("song", "voice"), ("song", "bgm")}                      # 歌はSunoの曲だけ
+
+
+def places(v):
+    """instagram=名前,x=名前 → {投稿先: 名前}"""
+    return {k.strip().lower(): n.strip() for k, _, n in (x.partition("=") for x in str(v).split(","))}
 
 
 def load():
@@ -62,6 +69,10 @@ def check(key, v):
         return "絵の感じと背景は、60字までの言葉です"
     if key == "voice" and str(v) not in ("auto", "おまかせ") and str(v) not in {str(x) for y in VOICES for x in (y["番号"], y["voice"])}:
         return "声は、見本の番号か、おまかせ（auto）で決めます"
+    if key == "account" and any(k not in MEDIA or not n for k, n in places(v).items()):
+        return f"投稿先は instagram=名前,x=名前 の形です。使えるのは {'、'.join(MEDIA)}"
+    if key == "see" and v not in ("見る", "見ない"):
+        return "「見る」か「見ない」です"
     if key == "every_days" and not (str(v).isdigit() and 1 <= int(v) <= 30):
         return "1から30の数字です"
     if key == "time" and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
