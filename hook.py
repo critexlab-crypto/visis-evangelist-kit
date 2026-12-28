@@ -16,6 +16,21 @@ WEAK = "について|とは(何|なに)|とは[。]?$|の話(です|を|しま)|
 NOT = "(1|一|ひと)つ目|まず|だから|つまり|なお|実は、?今日"
 
 
+def weak(t, title, kind=""):
+    """最初の1文が、指を止める形か"""
+    bad = []
+    if not 5 <= len(norm(t)) <= 20:
+        bad.append(f"フックの案が長い（{len(norm(t))}字。20字まで）: 「{t}」")
+    ask = re.search("[？?]|か[。]?$", t) and not (kind in ("", "やりがち") and re.search("て(い)?(ません|ない)", t))   # 問いかけは「〜してませんか？」と当てる物だけ
+    if ask or re.search(WEAK, t):
+        bad.append(f"フックの案が弱い: 「{t}」。「はい」や「いいえ」で終わる問いかけ、あいまいな言い方、説明の始まりでは指が止まらない。{KIND.get(kind, '')}")
+    if re.match(NOT, t):
+        bad.append(f"フックの案が、説明から始まっている: 「{t}」")
+    if not [w for w in re.findall(r"[一-龥]{1,}|[ァ-ヴー]{3,}|[A-Za-z]{3,}", title) if w != "PR" and w in t]:
+        bad.append(f"フックの案だけでは、何の話か分からない（題名と同じ言葉を1つ入れる）: 「{t}」")
+    return bad
+
+
 def check(c):
     """案3つの形。どれが選ばれても、そのまま使えるようにしておく"""
     h, bad = c.get("hooks") or [], []
@@ -23,17 +38,9 @@ def check(c):
         return [f"hooks に、違う型の案を3つ書く。型は {'、'.join(KIND)} から選ぶ"]
     for x in h:
         t, head = x.get("text", ""), x.get("head") or []
-        if not 5 <= len(norm(t)) <= 20:
-            bad.append(f"フックの案が長い（{len(norm(t))}字。20字まで）: 「{t}」")
-        ask = re.search("[？?]|か[。]?$", t) and not (x["型"] == "やりがち" and re.search("て(い)?(ません|ない)", t))   # 問いかけは「〜してませんか？」と当てる物だけ
-        if ask or re.search(WEAK, t):
-            bad.append(f"フックの案が弱い: 「{t}」。「はい」や「いいえ」で終わる問いかけ、あいまいな言い方、説明の始まりでは指が止まらない。{KIND[x['型']]}")
-        if re.match(NOT, t):
-            bad.append(f"フックの案が、説明から始まっている: 「{t}」")
+        bad += weak(t, c.get("title", ""), x["型"])
         if not 1 <= len(head) <= 2 or any(not 1 <= len(r) <= 8 for r in head):
             bad.append(f"head は、画面に大きく出す見出し。1行8字まで、2行まで: {head}")
-        if not [w for w in re.findall(r"[一-龥]{1,}|[ァ-ヴー]{3,}|[A-Za-z]{3,}", c.get("title", "")) if w != "PR" and w in t]:
-            bad.append(f"フックの案だけでは、何の話か分からない（題名と同じ言葉を1つ入れる）: 「{t}」")
         if not x.get("from"):
             bad.append(f"フックの案に、元の文（from）が無い: 「{t}」")
     return bad

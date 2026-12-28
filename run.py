@@ -59,16 +59,16 @@ EXEC = "run.py を動かす時は、exec に yield_ms=300000 を付けて、終�
 GO = {"blog": ("くわしくは、ブログはこちらへ。", "ブログはこちらへ", "この記事を読む"), "skinbook": ("くわしくは、肌図鑑はこちらへ。", "肌図鑑はこちらへ", "この章を読む"),
       "home": (None, "VISISはこちらへ", "VISISを見る")}
 LYRIC = """記事 {art} を読み、歌詞を書いて {out} に置く。書くのは歌詞だけ。絵や場面は、曲ができてから決めるので、図も見ない。
-形: {{"goal":"見た人が、何を分かるようになるか","example":"歌の中で見せる実物を1つ","story":["つかみ","わけ","答え"],"hooks":[{{"型":"逆","text":"歌い出しの1行","head":["8字まで","8字まで"],"from":"article.txt の文を写す"}} を違う型で3つ],"lines":[{{"text":"歌詞の1行","from":"article.txt の文を1字も変えずに写す"}}],"title":"PR ...","caption":"...","evidence":[]}}
+形: {{"goal":"見た人が、何を分かるようになるか","example":"歌の中で見せる実物を1つ","story":["つかみ","わけ","答え"],"lines":[{{"text":"歌詞の1行","from":"article.txt の文を1字も変えずに写す"}}],"title":"PR ...","caption":"...","evidence":[]}}
 **良い歌詞の基準**（足りない物は、書き直す）：
 ・**言う事は1つだけ**：先に story に、4行ごとの話を1文ずつ、3つ書く。つなげて読むと、1つの話になる事。記事の全部を入れない。story に要らない話は、良い話でも捨てる。
 ・**12行。4行で1つの話**：1から4行目＝つかみ（見る人のふだんの場面か、え、そうなの？と思う事）、5から8行目＝そのわけ、9から12行目＝サビ（答え。最後の2行で、この歌で一番言いたい事を言い切る）。
 ・**1行が1つの文で、絵が浮かぶ**：「前半、後半」を「、」で分け、合わせて7字から16字。「〜すれば、〜になる」「〜は、〜だ」のように、前半と後半で意味がつながる。名前だけの行（「〜という、〜層」「〜のために、〜剤」）は書かない。
 ・**韻**：4行のうち3行は、終わりの2音の響き（たい、ない、かい）か、終わりの1字（泣く、付く、ほどく）をそろえる。「ない」で終わる行は、歌の全部で4行まで（「〜ない」ばかりは、韻でなく、暗い歌になる）。
 ・**どの行も、前の行を受ける**。急に別の物の話を入れない。同じ事を言い直さない。同じ大事な言葉は3行まで。
-・**耳で1回聞いて分かる言葉だけ**。むずかしい名前は2つまで。説明の行は作らず、働きで言う（例：「〜が、肌の壁を溶かす」）。「〜だよ」「〜してね」の話しかけは3行まで。
+・**耳で1回聞いて分かる言葉だけ**。声に出して読み、ふつうの日本語で言わない縮め方（「守るで決まる」「壁を一時溶かす」）は直す。むずかしい名前は2つまで。説明の行は作らず、働きで言う（例：「〜が、肌の壁を溶かす」）。「〜だよ」「〜してね」の話しかけは3行まで。
 見本（形だけまねる。言葉は使わない）：「洗いすぎれば、バリアが泣く／こすって落とせば、傷が付く／水で流せば、汚れはほどく／やさしく洗えば、すぐ片付く」
-**歌い出しは案を3つ**。型は次から3つ選び、一番強い案を1つ目に置いて、lines の最初の行と同じにする。head は、最初の画面に大きく出す見出し。
+**歌い出しの1行目**は、流し見の指を止める言葉。次の型のどれかで、題名と同じ言葉を入れて言い切る（最初の画面に、大きな見出しとしても出る）。
 {kinds}"""
 TALK = "(だよ|だね|よね|てね|ようね|です|ます|ません|しよう|みよう|なの|かな)[。！？!?]?$"
 # 1本ずつで完結（お客さんが順番を変えて出しても通じるように）。4種類とも同じ
@@ -248,12 +248,14 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         if "PR" not in c.get("title", ""):                       # 題名のPRは、忘れたらプログラムが付ける
             c["title"] = "PR " + c.get("title", ""); jsave(c, self.p("script.json"))
         hooks = []
-        if self.k != "talk":
+        if self.k == "song":                                     # 歌は、歌い出しの1行だけ
+            hooks = hook.weak(c["lines"][0]["text"], c.get("title", ""))
+        elif self.k != "talk":
             hooks = hook.check(c)
             if not hooks:
                 hook.put(c); jsave(c, self.p("script.json"))
             s0 = c["lines"][0].get("scene") or {}
-            if self.k != "song" and (s0.get("type") == "narrator" or s0.get("board")):
+            if s0.get("type") == "narrator" or s0.get("board"):
                 hooks.append("最初の場面は、説明の絵（type show、board なし）にする。人が座っている絵では、指が止まらない")
             hooks += v7_words.check([t for x in c.get("hooks") or [] for t in [x.get("text", ""), "".join(x.get("head") or [])]]) + v11_glyph.check([t for x in c.get("hooks") or [] for t in [x.get("text", ""), *(x.get("head") or [])]])
         L = [x["text"] for x in c["lines"]]
@@ -408,7 +410,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         if not c.get("hooks"):
             return
         a = str(jload(self.p("review_yakki.json")).get("フックの番号", "1")).strip()
-        n = hook.put(c, int(a) if a in ("1", "2", "3") and self.k != "song" else None)
+        n = hook.put(c, int(a) if a in ("1", "2", "3") else None)
         jsave(c, f); jsave([split.chunks(x["text"]) for x in c["lines"]], self.p("chunks.json"))
         self.s["script"] = sha(f)
         self.s.setdefault("note", []).append(f"フックは{n}番「{c['hooks'][n - 1]['text']}」（見る担当が3つから選んだ）")
