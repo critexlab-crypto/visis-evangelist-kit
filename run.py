@@ -61,8 +61,9 @@ GO = {"blog": ("くわしくは、ブログはこちらへ。", "ブログはこ
 # どの動画でも同じ。悪く言う時の言い方（種類を丸ごと悪く言うと、入れていない所まで悪く言う事になる）
 WARUI = "**悪いと言う時は、物の名前でなく、成分の働きで言う**：「〜クリームはだめ」でなく「界面活性剤が、ラメラを溶かす」。会社や商品の名前は出さない。働きは、記事のとおりに言い切る。"
 LYRIC = """記事 {art} を読み、歌詞を書いて {out} に置く。書くのは歌詞だけ。絵や場面は、曲ができてから決めるので、図も見ない。
-形: {{"goal":"見た人が、何を分かるようになるか","example":"歌の中で見せる実物を1つ","story":["つかみ","わけ","答え"],"lines":[{{"text":"歌詞の1行","from":"article.txt の文を1字も変えずに写す"}}],"title":"PR ...","caption":"...","evidence":[]}}
-**良い歌詞の基準**（足りない物は、書き直す）：
+形: {{"goal":"見た人が、何を分かるようになるか","example":"歌の中で見せる実物を1つ","drafts":[{{"story":["つかみ","わけ","答え"],"lines":[{{"text":"歌詞の1行","from":"article.txt の文を1字も変えずに写す"}}]}} を3案],"title":"PR ...","caption":"...","evidence":[]}}
+**3案書く**：切り口を変える（ふだんの場面から始める、みんなが信じている事をひっくり返す、起きる結果から始める、など）。見る担当が一番良い1案を選ぶ。選んだ後は直さないので、どの案も、そのまま歌にできる出来にする。
+**良い歌詞の基準**：
 ・**言う事は1つだけ**：先に story に、4行ごとの話を1文ずつ、3つ書く。つなげて読むと、1つの話になる事。記事の全部を入れない。story に要らない話は、良い話でも捨てる。
 ・**12行。4行で1つの話**：1から4行目＝つかみ（見る人のふだんの場面か、え、そうなの？と思う事）、5から8行目＝そのわけ（何がそうするのかを、最初に名前で言う）、9から12行目＝サビ（答え。新しい物の話を出さず、前の8行とstoryにある物だけで締める。最後の2行で、この歌で一番言いたい事を言い切る）。
 ・**1行が1つの文で、絵が浮かぶ**：「前半、後半」を「、」で分け、合わせて7字から16字。「〜すれば、〜になる」「〜は、〜だ」のように、前半と後半で意味がつながる。名前だけの行（「〜という、〜層」「〜のために、〜剤」）は書かない。
@@ -149,8 +150,8 @@ class Job:
         self.s.setdefault("note", []).append(f"{name}: " + " / ".join(ng)); print(f"[1回直したので進める] {name}: " + " / ".join(ng))
 
     def tries(self, name):
-        """直す回数。歌詞は、足りなければ3回まで頭から書き直す"""
-        return 3 if self.k == "song" and name == "薬機法と中身" else FIX_MAX
+        """直す回数。歌詞は、選べる案が無い時に、2回まで3案を書き直す"""
+        return 2 if self.k == "song" and name == "薬機法と中身" else FIX_MAX
 
     def seen(self, name):
         key = jload(self.p("script.json")) if os.path.exists(self.p("script.json")) else None
@@ -241,7 +242,24 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                                  ["フックの案3つが、どれも「え、そうなの？」か「自分の事だ」と思える強さか。弱い案は、もっと言い切る形に書き直す", "声に出して読んで、前の文から次の文へ話がつながるか", "絵を見ずに声だけ聞いても、話が全部分かるか（「これ」「この名前」とだけ言わない）", "review_yakki.md の1から8を、自分で全部合格にできるか"], True))
 
     def st_台本のチェック(self, loose=False):
-        self.article()
+        """歌は3案のうち、検査に通った案だけを残す（2案以上）。直し続けると悪くなるので、選ぶ（12月28日）"""
+        self.article(); f = self.p("script.json"); c = jload(f)
+        if self.k != "song" or not c.get("drafts"):
+            if not c.get("lines"):
+                raise Bad("drafts に、歌詞を3案書く")
+            return self.one(loose)
+        base, ok, ng = {k: v for k, v in c.items() if k not in ("drafts", "lines", "story")}, [], []
+        for i, d in enumerate(c["drafts"], 1):
+            jsave({**base, **d}, f)
+            try:
+                self.one(loose); x = jload(f); base["title"] = x["title"]; ok.append({k: x[k] for k in ("story", "lines")})
+            except Bad as e:
+                ng.append(f"案{i}「{d['lines'][0]['text']}」:\n{e}")
+        if len(ok) < 2:
+            jsave(c, f); raise Bad("検査に通った案が足りない（2案以上）。通った案はそのまま、だめな案だけ直すか、新しく書く\n" + "\n".join(ng))
+        jsave({**base, "drafts": ok, **ok[0]}, f)
+
+    def one(self, loose=False):
         c = jload(self.p("script.json")); go = GO[self.where()][0] if self.k != "song" else None
         n = kata(c)                                              # 「I型」は「アイ型」と読まれるので、声も画面も「1型」にそろえる
         if n != c:
@@ -337,7 +355,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             w = [[k.surface for k in split._t.tokenize(half(t)[-1])][-1] for t in L[i:i + 4]]
             bad += [f"歌詞の{i + 1}行目からの4行で、「{x}」で終わる行が{w.count(x)}行ある（2行まで）。響きの同じ、別の言葉にする" for x in dict.fromkeys(w) if w.count(x) > 2 and x != "ない"]
         who = re.findall("([一-龥]{2,}|[ァ-ヴー]{3,})が", story[1]) if len(story) > 1 else []
-        if who and not any(w[-5:] in "".join(L[4:8]) for w in who):   # 「水と油混ぜて、ラメラを溶かす」では、何が溶かすのか分からない
+        if who and not any((w[-1] if "一" <= w[-1] <= "龥" else w[-5:]) in "".join(L[4:8]) for w in who):   # 「水と油混ぜて、ラメラを溶かす」では、何が溶かすのか分からない
             bad.append(f"5から8行目に、何がそうするのか（story の「{'、'.join(who)}」）が出ていない。5行目で「〜が、〜を〜」と名前で言う")
         front = "".join(L[:8]) + "".join(story)
         for t in L[8:]:                                          # サビで、急に別の物の話が出ていないか
@@ -423,6 +441,10 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
     def pick(self, f):
         """見る担当が選んだフックの案を、最初の文と見出しに入れる"""
         c = jload(f)
+        if c.get("drafts"):
+            n = int(str(jload(self.p("review_yakki.json"))["一番良い案"]).strip("案 番")); c.update(c.pop("drafts")[n - 1])
+            self.s.setdefault("note", []).append(f"歌詞は案{n}（見る担当が選んだ）")
+            jsave(c, f); jsave([split.chunks(x["text"]) for x in c["lines"]], self.p("chunks.json")); self.s["script"] = sha(f)
         if not c.get("hooks"):
             return
         a = str(jload(self.p("review_yakki.json")).get("フックの番号", "1")).strip()
@@ -758,7 +780,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                     self.s["stop"] = f"「{name}」が、1回直しても不合格\n{e}"
                     return self.end("止めました。もう直さない。使用者に聞く:\n" + self.s["stop"], 3)
                 n = {"テロップ": "script.json", "チェック1": "script.json", "台本のチェック": "script.json", "薬機法と中身": "script.json", "チェック2": "stills", "動く絵": "clips", "チェック3": "clips"}.get(name)
-                how = "\n" + self.give("naosu", (f"だめと言われた4行を、まとめて書き直す（1行だけの言い換えは、流れと韻が壊れる）。良かった4行は残す。話の筋がだめな時は、story から直す。一番言いたい事は、弱めずに残す。基準は {self.p('task_script.txt')} のまま。直した物は、同じ名前で {self.p(n)} に置く。" if self.k == "song" and name == "薬機法と中身" else f"だめな所と、それに合わせて前後だけを直す。「言い換え」があれば、その通りにする。ほかは変えない。直した物は、同じ名前で {self.p(n)} に置く。") + f"\nだめな所:\n{e}" + ("" if n == "script.json" or not os.path.exists(self.p("orders.json")) else "\n" + self.orders_of(sorted({int(x) for x in re.findall(r"場面0?(\d+)", str(e))}))), [], ["だめと言われた所が、本当に直ったか", "直した所の前後が、おかしくなっていないか"], n == "script.json") if n else ""
+                how = "\n" + self.give("naosu", (f"選べる案が無かった。下の「書き直しの向き」に合わせて、drafts に3案を新しく書く（前の案の言い換えにしない）。一番言いたい事は、弱めずに残す。基準は {self.p('task_script.txt')} のまま。直した物は、同じ名前で {self.p(n)} に置く。" if self.k == "song" and name == "薬機法と中身" else f"だめな所と、それに合わせて前後だけを直す。「言い換え」があれば、その通りにする。ほかは変えない。直した物は、同じ名前で {self.p(n)} に置く。") + f"\nだめな所:\n{e}" + ("" if n == "script.json" or not os.path.exists(self.p("orders.json")) else "\n" + self.orders_of(sorted({int(x) for x in re.findall(r"場面0?(\d+)", str(e))}))), [], ["だめと言われた所が、本当に直ったか", "直した所の前後が、おかしくなっていないか"], n == "script.json") if n else ""
                 back = {"テロップ": "台本のチェック", "チェック1": "台本のチェック", "チェック3": "動く絵"}.get(name)
                 if back:                                         # だめな所を作った段まで戻って、もう一度見てもらう
                     self.s["at"] = STAGES.index(back)
