@@ -274,6 +274,19 @@ r, w = post.nxt(now); ok("投稿する物が出る", bool(r) and "#PR" in r["cap
 v = d + "/final.mp4"; shutil.copy(v, T + "/keep.mp4"); open(v, "ab").write(b"x"); ok("合格の後に変えた動画は、いいよと言っても出ない", (post.nxt(now)[0] or {}).get("file") != r["file"] and PS("ok", r["file"], "いいよ").returncode == 1); settings.put("see", "見ない"); ok("合格の後に変えた動画は、見ない設定でも出ない", "変わって" in post.nxt(now)[1]); settings.put("see", "見る"); shutil.copy(T + "/keep.mp4", v)
 p = r["file"]; x = json.load(open(p)); x["posted"] = "2027-01-04T08:00:00"; json.dump(x, open(p, "w"), ensure_ascii=False); shutil.copy(p, p.replace(".json", "b.json")); y = json.load(open(p)); y["posted"] = None; json.dump(y, open(p.replace(".json", "b.json"), "w"), ensure_ascii=False)
 ok("2日に1回を守る", post.nxt(now)[0] is None and post.nxt(now + D.timedelta(days=1))[0] is not None)
+# ---- 置き場（GitHub）から新しくなるか、切れても止まらないか、手元の中身が変えられたら止まるか
+import functools, http.server, threading
+_new, _me = T + "/okiba", T + "/mine"; [shutil.copytree(K, x, ignore=shutil.ignore_patterns("work", "__pycache__", "my-*")) for x in (_new, _me)]
+open(_new + "/data/moto.md", "a").write("\n新しい決まり"); subprocess.run([sys.executable, _new + "/verify.py", "--write"], capture_output=True)
+class _Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+_sv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Q, directory=_new)); threading.Thread(target=_sv.serve_forever, daemon=True).start()
+_en = {**os.environ, "VISIS_KIT_URL": f"http://127.0.0.1:{_sv.server_port}/files.json", "VISIS_WORK": T + "/w2", "no_proxy": "127.0.0.1"}; _run = lambda *a: subprocess.run([sys.executable, _me + "/run.py", *a], capture_output=True, text=True, env=_en)
+_o = _run("nap", "0"); ok("途中の命令は、置き場を見に行かない", _o.returncode == 0 and "新しい決まり" not in open(_me + "/data/moto.md").read())
+_o = _run("new", "blog", S); ok("新しい動画を始める時に、置き場の新しい物に変わる", "自動で取り直しました" in _o.stdout and "新しい決まり" in open(_me + "/data/moto.md").read())
+open(_me + "/hook.py", "a").write("#"); _o = _run("nap", "0"); ok("手元の中身が変えられたら、取り直して続ける", _o.returncode == 0 and not open(_me + "/hook.py").read().endswith("#"))
+_sv.shutdown(); _sv.server_close(); _o = _run("new", "blog", S); ok("置き場につながらなくても、手元の一式で進む", "手元の一式で進めます" in _o.stdout and "次にする事" in _o.stdout)
+open(_me + "/hook.py", "a").write("#"); _o = _run("nap", "0"); ok("中身が変えられていて、取り直せない時は止まる", _o.returncode == 3)
 # ---- 歌：曲をもらって、前と後ろを切り、最後まで通す
 import v6_heard, soundfile as _sf
 _g = v6_heard.match(["アイウエオ", "カキクケコ"], "アイウエオララカキクケコ", [i * 1.0 for i in range(12)]); ok("歌：聞き取りから、行の始まりが分かる", _g == [(0.0, 1.0), (7.0, 1.0)])
