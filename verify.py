@@ -2,13 +2,13 @@
 """確かめる：一式の中身が一覧と同じか、道具がそろっているか、チェックが本当に止めるか。
 python verify.py          確かめる（全部だと数分。--quick で中身が同じかだけ）
 python verify.py --write  一覧を作る（置き場を作る人だけ）
-python 新しい一式/verify.py into 今の一式  新しい物に入れ替える。設定、読み方、作りかけの動画は残る
+python 新しい一式/verify.py into 今の一式  新しい物に入れ替える。設定と作りかけの動画は残る
 """
 import hashlib, json, os, shutil, subprocess, sys, time, urllib.parse, urllib.request
 import settings                                                  # 一時置き場を広い所にする
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIST, URL = "files.json", os.environ.get("VISIS_KIT_URL", "https://raw.githubusercontent.com/critexlab-crypto/visis-evangelist-kit/main/files.json")   # 置き場の一覧。空にすると、手元の一覧だけで見る
-MINE = {"my-settings.json", "my-yomi.json", LIST}
+MINE = {"my-settings.json", LIST}
 
 
 def now():
@@ -63,7 +63,7 @@ def same(net=True):
 
 
 def into(to):
-    """この一式を、使っている一式に入れる。使用者の物（設定、読み方、work）は読みも消しもしない"""
+    """この一式を、使っている一式に入れる。使用者の物（設定、work）は読みも消しもしない"""
     old, new = os.path.join(to, LIST), json.load(open(os.path.join(HERE, LIST)))
     if same(False) or not os.path.exists(old):
         print("入れ替えない: 新しい一式が壊れているか、入れる先が一式ではない"); return 1

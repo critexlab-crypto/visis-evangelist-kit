@@ -20,7 +20,7 @@ def pip(*a):
 
 
 def main():
-    os.environ["HF_HUB_OFFLINE"] = "0"                           # 取りに行くのは、ここだけ
+    os.environ.update(HF_HUB_OFFLINE="0", HF_HUB_DISABLE_XET="1", HF_HUB_DOWNLOAD_TIMEOUT="280", HF_HUB_ETAG_TIMEOUT="280")   # 取りに行くのは、ここだけ。許可のボタンを待つ間に、時間切れで何度も取り直さない
     miss = [m for m in NEED if not have(m)]
     free = shutil.disk_usage(HERE).free / 1e9
     print(f"空き {free:.1f}GB。足りない道具: {'、'.join(miss) or '無し'}")
@@ -37,9 +37,10 @@ def main():
     sys.path.insert(0, os.path.join(HERE, "checks"))
     try:
         from common import RULES
-        from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+        from transformers import HubertForCTC, Wav2Vec2ForCTC, Wav2Vec2Processor
         from faster_whisper import WhisperModel
         Wav2Vec2Processor.from_pretrained(RULES["align_model"]); Wav2Vec2ForCTC.from_pretrained(RULES["align_model"])
+        Wav2Vec2Processor.from_pretrained(RULES["sound_model"]); HubertForCTC.from_pretrained(RULES["sound_model"])
         WhisperModel(RULES["asr_model"], device="cpu", compute_type="int8")
     except Exception as e:
         return f"だめ: 時刻合わせの道具が取れない（{type(e).__name__}: {str(e)[:200]}）"

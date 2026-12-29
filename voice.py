@@ -7,8 +7,7 @@ MUSE = "/opt/hatch/bin/tts"
 CMD = MUSE + " --language ja --format wav --timeout-secs 600 --voice {voice} --output {out} --text {body}"
 HERE = os.path.dirname(os.path.abspath(__file__))
 TABLE = json.load(open(os.path.join(HERE, "data", "yomi.json"), encoding="utf-8"))
-MY = os.environ.get("VISIS_YOMI", os.path.join(HERE, "my-yomi.json"))   # このMuseで見つけた読み間違い。次から自動で使う
-YOMI = {**TABLE["渡す書き方"], **(json.load(open(MY, encoding="utf-8"))["渡す書き方"] if os.path.exists(MY) else {})}
+YOMI = dict(TABLE["渡す書き方"])
 YOMI.update({f"第{k}章": f"だい{v}しょう" for k, v in zip("一二三四五六七八九", "いっ に さん よん ご ろく なな はっ きゅう".split())})
 
 
@@ -23,15 +22,6 @@ def reading(text):
     for k in sorted(YOMI, key=len, reverse=True):
         text = text.replace(k, YOMI[k])
     return text
-
-
-def learn(words, lines):
-    """読み間違いを覚える。表にある言葉は、次から正しいかなで渡す。言葉が分からない物は、文だけ残す（VISISの表に足す材料）"""
-    d = json.load(open(MY, encoding="utf-8")) if os.path.exists(MY) else {"渡す書き方": {}, "見つけた文": []}
-    for w in words:
-        d["渡す書き方"][w] = "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in TABLE["正しい読み"][w])
-    d["見つけた文"] += [x for x in lines if x not in d["見つけた文"]]
-    json.dump(d, open(MY, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
 VOICES = json.load(open(os.path.join(HERE, "data", "voices.json"), encoding="utf-8"))

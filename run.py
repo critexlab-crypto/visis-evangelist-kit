@@ -143,7 +143,7 @@ class Job:
     def ruling(self, text):
         """不合格を、止めるか、1回直した後なら出すか決める。薬機法、PR、QR、名前、中身の間違い、壊れた動画は、必ず止める。"""
         name, f = STAGES[self.s["at"]], self.s["fix"].get(STAGES[self.s["at"]], [])
-        soft = {"台本のチェック": "最初の1文が|1文が長い", "薬機法と中身": "つながり:|フック:|" + re.escape(review.MEAN) + ":", "チェック1": r"\[不合格\] (8|9|22) ", "チェック2": "|".join(re.escape(x) + ":" for x in [review.MEAN, *review.ITEMS["stills"]] if not x.startswith("商品")), "チェック3": r"\[不合格\] (14|16|19) |" + "|".join(re.escape(x) + ":" for x in review.ITEMS["moved"])}.get(name)
+        soft = {"台本のチェック": "最初の1文が|1文が長い", "薬機法と中身": "つながり:|フック:|" + re.escape(review.MEAN) + ":", "チェック1": r"\[不合格\] (8|22) ", "チェック2": "|".join(re.escape(x) + ":" for x in [review.MEAN, *review.ITEMS["stills"]] if not x.startswith("商品")), "チェック3": r"\[不合格\] (14|16|19) |" + "|".join(re.escape(x) + ":" for x in review.ITEMS["moved"])}.get(name)
         ng = [x for x in text.splitlines() if x.startswith("[不合格]")] or [x for x in text.splitlines() if x.strip()]
         if len(f) < self.tries(name) or self.seen(name) in f or not soft or not all(re.match(soft, x) for x in ng) or "調べられない" in text:
             raise Bad(text)
@@ -586,16 +586,16 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 self.s["script"] = self.s["lyric"] = sha(self.p("script.json")); self.s["ok"].pop("声", None); self.s["at"] = STAGES.index("声")
                 raise Wait(f"使用者に伝える：この曲は使えません。歌詞は同じで、別の曲をお願いします。曲は {self.p('song.mp3')} に置いて go\n{e}")
             # 読み間違いは、その文だけ全部かなにして、1回だけ自動で録り直す
-            L = [x["text"] for x in c["lines"]]
-            no = sorted({int(x) - 1 for x in re.findall(r"読み間違い (\d+)文目", str(e))} | {i for i, t in enumerate(L) if f"台本「{t}」: 声と合っていない" in str(e)})
-            if not no or self.s.get("reread"):
+            no = sorted({int(x) - 1 for x in re.findall(r"読み間違い (\d+)文目", str(e))})
+            if not no:
                 raise
+            if self.s.get("reread"):
+                raise Bad(f"{e}\nかなで渡しても、この声では正しく読めない。その言葉だけ、同じ意味の、別のふだんの言葉に変える（例：「乾燥に導くんです」→「乾燥してしまうんです」）")
             self.s["reread"] = no
             print(f"[自動の直し] 読み間違いがあったので、{[i + 1 for i in no]}文目を録り直す")
             voice.make([x["text"] for x in c["lines"]], self.set()["voice"], self.d, no, self.set().get("character", ""))
             self.keep("声", ["voice.wav"]); self.st_テロップ()
             self.tool("check_voice_subs.py", self.d)
-            voice.learn(re.findall(r"読み間違い \d+文目「(.+?)」", str(e)), [L[i] for i in no])
         self.keep("チェック1", ["voice.wav", "subs.json", "scenes.json"])
 
     def tool(self, f, *a):
