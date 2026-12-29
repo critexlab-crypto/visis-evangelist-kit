@@ -61,7 +61,13 @@ rule("チェック1", "[不合格] 8 声との時刻\n  × ずれ", "進む", "�
 rule("チェック1", "[不合格] 3 薬機法\n[不合格] 8 声との時刻", "止まる", "薬機法は直した後でも"); rule("チェック3", "[不合格] 23 PRの透かし", "止まる", "PRは直した後でも"); rule("チェック3", "[不合格] 20 終わりのカード", "止まる", "QRは直した後でも")
 rule("チェック3", "[不合格] 14 チカチカ", "進む", "チカチカ、直した後"); rule("薬機法と中身", "効き目: だめ x", "止まる", "効き目の言い過ぎは直した後でも"); rule("薬機法と中身", "つながり: だめ x", "進む", "つながり、直した後"); rule("台本のチェック", "使えない言葉「治る」", "止まる", "使えない言葉は直した後でも")
 rule("チェック2", "作った担当が自分で見ている", "止まる", "作った担当が自分で見たら"); rule("チェック2", "商品の場面だけ、商品の形と色と字が写真と同じ: だめ", "止まる", "商品の形の違いは")
-import voice; voice.MY = T + "/yomi.json"; voice.learn(["表皮"], ["表皮の話。"]); m = json.load(open(voice.MY)); ok("読み間違いを覚える " + str(m), m["渡す書き方"] == {"表皮": "ひょうひ"} and m["見つけた文"] == ["表皮の話。"])
+import voice, v6_heard as _h; _L = ["層の重なりが、大切です", "だから、肌を乾燥に導くんです", "脂質の層は、油分の層です", "敏感肌の人は、もう10%下げて読みます"]; _P = [_h.want(x) for x in _L]
+def _say(*w): return sum([_h.want(x) for x in w], [])
+_good, _cut = _say(*_L), _P[0] + _P[1] + _P[2] + _P[3][:4] + _P[3][24:]
+ok("声：正しい読みは通る。1回だけの書き取りの抜けでは止まらない", not _h.odd(_P, [_good] * 3) and not _h.odd(_P, [_cut, _good, _good]) and not _h.odd(_P, [_cut, _cut, _good]))
+_bad = _say("層のおもなりが、大切です", "だから、肌を乾燥にみちぶんです", "脂質の層は、ゆぶんぶんの層です", _L[3]); ok("声：表に無い言葉の読み間違いも、全部見つける " + str(sorted(_h.odd(_P, [_bad] * 3))), sorted(_h.odd(_P, [_bad] * 3)) == [0, 1, 2])
+ok("声：書き取りが抜けた回があっても、間違いは見逃さない", 2 in _h.odd(_P, [_bad, _bad, _P[0] + _P[1] + _P[2][14:]]) and list(_h.odd(_P, [_cut] * 3)) == [3])
+rule("チェック1", "[不合格] 9 声と台本", "止まる", "読み間違いは、直した後でも")
 import review as _r, prompts as _p
 ok("言い換えで消えた言葉は、画面の字からも消える", _r.left(["今夜やる事", "泡でやさしく洗う"], "今夜は、泡でこすらずやさしく洗ってください。", "今夜は、洗いすぎないように洗ってください。") == ["今夜やる事"])
 ok("消えていない字は残る", _r.left(["前の方＝多い"], "前の方が多いです。", "前の方が、多く入っています。") == ["前の方＝多い"])
@@ -157,8 +163,8 @@ q = run.prompts.order("blog", 0, dict(type="show", cut="人の場面", place="�
 q = lambda **k: run.prompts.look("skinbook", [{"text": "今日は5分、座ってみてください。", "scene": dict(type="show", cut="人の場面", **k)}]); ok("人の場面は、場所と目に見える動きが無いと止まる", q() and q(do="床に座って目を閉じている") and q(place="居間", do="頭のそばに考えが浮かんでいる") and not q(place="居間", do="床に座って目を閉じている"))
 q = lambda *c: run.prompts.look("blog", [{"text": "あ", "scene": dict(type="show", **x)} for x in c]); _w = dict(cut="しくみ", do="丸いカプセルを半分に切った断面。膜が1枚で、中に水が入っている")
 ok("同じ絵の型は1本に1回だけ", q(dict(cut="手に取る"), dict(cut="塗る"), dict(cut="手に取る")) and not q(dict(cut="手に取る"), dict(cut="塗る"), _w)); ok("しくみは、形を書かないと止まる", q(dict(cut="しくみ")) and q(_w, _w))
-import tempfile as _t, shutil as _s2; _k = _t.mkdtemp() + "/kit"; _s2.copytree(run.HERE, _k, ignore=_s2.ignore_patterns("work", "__pycache__")); open(_k + "/my-settings.json", "w").write("私の設定"); open(_k + "/my-yomi.json", "w").write("私の読み"); open(_k + "/figs.py", "a").write("#古い"); os.makedirs(_k + "/work"); open(_k + "/work/a", "w").write("動画")
-_c = subprocess.run([sys.executable, run.HERE + "/verify.py", "into", _k], capture_output=True, text=True); ok("一式の入れ替えで、設定と読み方と作りかけは残る", "全部合格" in _c.stdout and "figs.py" in _c.stdout and [open(_k + x).read() for x in ("/my-settings.json", "/my-yomi.json", "/work/a")] == ["私の設定", "私の読み", "動画"])
+import tempfile as _t, shutil as _s2; _k = _t.mkdtemp() + "/kit"; _s2.copytree(run.HERE, _k, ignore=_s2.ignore_patterns("work", "__pycache__")); open(_k + "/my-settings.json", "w").write("私の設定"); open(_k + "/figs.py", "a").write("#古い"); os.makedirs(_k + "/work"); open(_k + "/work/a", "w").write("動画")
+_c = subprocess.run([sys.executable, run.HERE + "/verify.py", "into", _k], capture_output=True, text=True); ok("一式の入れ替えで、設定と作りかけは残る", "全部合格" in _c.stdout and "figs.py" in _c.stdout and [open(_k + x).read() for x in ("/my-settings.json", "/work/a")] == ["私の設定", "動画"])
 q = lambda a, b: run.prompts.look("skinbook", [{"text": "あ", "scene": dict(type="show", cut="人の場面", place=p, do=f"目を閉じて座っている{i}")} for i, p in enumerate((a, b))]); ok("人の場面が続く時、同じ場所だと止まる", q("居間", "居間") and not q("居間", "庭のベンチ"))
 q = lambda **k: run.prompts.order("skinbook", 0, {"type": "show", "cut": "人の場面", "place": "居間", "do": "目を閉じて座っている", "start": 0, "end": 3, **k}, {"character": "女性"})["still"]; ok("見出しが出る場面は顔を下げ、人の場面に化粧品を足さない", "4割より下" in q(head=["あ"]) and "3割から5割" not in q(head=["あ"]) and "3割から5割" in q() and not __import__("re").search("化粧品|コットン|タオル", q()))
 q = lambda p: _fg.check([{"text": "あ", "scene": dict(type="show", fig=1, part=p, at=[5, 20, 35, 70], move="ゆれる。")}], 3); ok("図の記号や人は選べず、しくみは選べる", all(q(p) for p in ("左の段、頭の上に浮かぶ考えの雲", "左の段、シーソーの上がった方の側", "右の段、座って目を閉じた女性の姿", "右半分、素肌の顔の頬にツヤの光がある所", "右半分に並ぶ、3つの丸い印", "上の、湿度が下がっていくグラフの線")) and not any(q(p) for p in ("右半分の横向きの顔の骨、目のくぼみ", "左の段の、肌の断面のすき間", "左から2番目の、ふさがった毛穴")))
