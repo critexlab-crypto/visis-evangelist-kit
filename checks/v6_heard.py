@@ -103,15 +103,19 @@ def hear(audio):
 
 def odd(parts, heards):
     """文ごとの音と、聞こえた音を比べて、違う文を返す {文の番号: [台本の音 → 声の音]}。
-    2音より多く違う所だけ。続けて6音より多く抜けた回は、書き取りの抜けで、間違いか分からない。分かる回が全部違うと言った所を、間違いにする（全部の回で抜けていたら、本当に話していない）"""
+    2音より多く違えば「違う」。書き取りが抜けた回も、合っているとは数えない。
+    「合っている」と聞こえた回が1つでもあれば合格。1つも無ければ間違い（全部の回で抜けていたら、本当に話していない）"""
     al, at = sum(parts, []), [i for i, k in enumerate(parts) for _ in k]
-    P = [[(a, b, got[c:e], c == e and b - a >= 6) for op, a, b, c, e in difflib.SequenceMatcher(None, al, got, autojunk=False).get_opcodes() if op != "equal" and max(b - a, e - c) >= 2] for got in heards]
-    near, bad = lambda x, y: x[0] <= y[1] + 2 and y[0] <= x[1] + 2, {}
-    for d in (d for p in P for d in p):
-        if all(any(near(d, y) and (y[3] or not d[3]) for y in p) for p in P):
-            i = at[min(d[0], len(at) - 1)]; t = f"{' '.join(al[d[0]:d[1]]) or '無し'} → {' '.join(d[2]) or '無し'}"
-            t in bad.setdefault(i, []) or bad[i].append(t)
-    return bad
+    seen = []
+    for got in heards:
+        n = {}
+        for op, a, b, c, e in difflib.SequenceMatcher(None, al, got, autojunk=False).get_opcodes():
+            if op != "equal" and max(b - a, e - c) >= 2:
+                t = f"{' '.join(al[a:b]) or '無し'} → {' '.join(got[c:e]) or '無し'}"
+                for i in sorted(set(at[a:b]) or {at[max(0, a - 1)], at[min(a, len(at) - 1)]}):   # 文の境目に足された音は、どちらの文か分からない
+                    n.setdefault(i, []).append(t)
+        seen.append(n)
+    return {i: list(dict.fromkeys(t for n in seen for t in n[i])) for i in range(len(parts)) if all(i in n for n in seen)}
 
 
 def check(audio, script):
