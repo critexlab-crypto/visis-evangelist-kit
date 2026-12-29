@@ -103,19 +103,26 @@ def hear(audio):
 
 def odd(parts, heards):
     """文ごとの音と、聞こえた音を比べて、違う文を返す {文の番号: [台本の音 → 声の音]}。
-    2音より多く違えば「違う」。書き取りが抜けた回も、合っているとは数えない。
-    「合っている」と聞こえた回が1つでもあれば合格。1つも無ければ間違い（全部の回で抜けていたら、本当に話していない）"""
+    2音より多く違えば「違う」。「合っている」と聞こえた回が1つでもあれば合格。
+    続けて6音より多く抜けただけの回は、書き取りの抜けかもしれない。抜けだけなら、どの回でも抜けた音がある時だけ間違い（本当に話していない）"""
     al, at = sum(parts, []), [i for i, k in enumerate(parts) for _ in k]
     seen = []
     for got in heards:
         n = {}
         for op, a, b, c, e in difflib.SequenceMatcher(None, al, got, autojunk=False).get_opcodes():
             if op != "equal" and max(b - a, e - c) >= 2:
+                lost = {k for k in range(a, b)} if c == e and b - a >= 6 else None
                 t = f"{' '.join(al[a:b]) or '無し'} → {' '.join(got[c:e]) or '無し'}"
                 for i in sorted(set(at[a:b]) or {at[max(0, a - 1)], at[min(a, len(at) - 1)]}):   # 文の境目に足された音は、どちらの文か分からない
-                    n.setdefault(i, []).append(t)
+                    n.setdefault(i, []).append((t, lost and {k for k in lost if at[k] == i}))
         seen.append(n)
-    return {i: list(dict.fromkeys(t for n in seen for t in n[i])) for i in range(len(parts)) if all(i in n for n in seen)}
+    bad = {}
+    for i in range(len(parts)):
+        if all(i in n for n in seen):
+            real = [t for n in seen for t, lost in n[i] if lost is None]
+            if real or set.intersection(*[set().union(*[lost for _, lost in n[i]]) for n in seen]):
+                bad[i] = list(dict.fromkeys(real or [t for n in seen for t, _ in n[i]]))
+    return bad
 
 
 def check(audio, script):
