@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""9 声が台本どおりに話しているか。漢字どうしは比べない（読み間違いが見えない）。両方をかなにして、音で比べる。"""
+"""9 声が台本どおりに話しているか。話す声は、聞こえた音をそのまま書き取る道具で比べる（字にする道具は、変な読みを正しい字に直して隠す。12月29日の実測：わざと間違えた16文のうち10文しか見えなかった）。言葉の表は作らない。"""
 import difflib, json, os, re
 import numpy as np
 from common import RULES, norm
 
 
 TABLE = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "yomi.json"), encoding="utf-8"))
-SAY, READ = TABLE["渡す書き方"], TABLE["正しい読み"]
+SAY = TABLE["渡す書き方"]
 
 
 def say(t):
@@ -20,19 +20,6 @@ def flat(k):
     for a, b in (("ヴィ", "ビ"), ("ウィ", "ビ"), ("ヂ", "ジ"), ("ヅ", "ズ"), ("・", "")):
         k = k.replace(a, b)
     return re.sub("(?<=[オコソトノホモヨロゴゾドボポョ])ウ", "ー", re.sub("(?<=[エケセテネヘメレゲゼデベペ])イ", "ー", k))
-
-
-def misread(script, heard):
-    """読み間違えやすい言葉（表）を、1つずつ音で確かめる。間違えた文の番号と言葉を返す"""
-    h, out = flat(heard), []
-    for i, line in enumerate(script):
-        rest = line
-        for w in sorted(READ, key=len, reverse=True):
-            if w in rest:
-                rest = rest.replace(w, "")
-                if flat(READ[w]) not in h:
-                    out.append((i, w))
-    return out
 
 
 def kana(t):
@@ -74,25 +61,61 @@ def check_song(got, script, starts):
             + [f"歌詞「{l}」: 歌より{abs(s - t):.1f}秒{'遅い' if s > t else '早い'}（歌 {t:.1f}秒／テロップ {s:.1f}秒）" for l, t, s in know if abs(s - t) > S["max_diff"]])
 
 
-def check(audio, script):
-    """声を聞き取って、台本に無い言葉・抜けた文を見つける。台本を教えずに聞き取る（教えると、読み間違いが台本どおりに直って見えなくなる）。"""
-    from faster_whisper import WhisperModel
-    m = WhisperModel(RULES["asr_model"], device="cpu", compute_type="int8")
-    segs, _ = m.transcribe(audio, language="ja", beam_size=5, condition_on_previous_text=False)
-    heard = kana("".join(s.text for s in segs))
-    parts = [kana(say(l)) for l in script]
-    sm = difflib.SequenceMatcher(None, "".join(parts), heard, autojunk=False)
-    hit = np.zeros(sum(map(len, parts)), bool)
-    for a, _, n in sm.get_matching_blocks():
-        hit[a:a + n] = True
-    bad, p = [f"読み間違い {i + 1}文目「{w}」（正しくは {READ[w]}）" for i, w in misread(script, heard)], 0
-    for line, k in zip(script, parts):
-        r = hit[p:p + len(k)].mean() if k else 1.0
-        if r < RULES["min_heard_match"]:
-            bad.append(f"台本「{line}」: 声と合っていない（一致 {r:.0%}）")
-        p += len(k)
-    extra = max((d - c for op, a, b, c, d in sm.get_opcodes() if op == "insert"), default=0)
-    if extra >= 6:
-        bad.append(f"台本に無い言葉を話している（続けて{extra}音）")
-    print(f"    聞き取りとの一致: {hit.mean():.0%}")
+def sounds(x):
+    """声にならない音（大文字）は小文字にそろえ、間や印は捨てる"""
+    return [p if p in ("N", "cl") else p.lower() for p in x if p not in ("pau", "sil", "sp", "SOS", "EOS", "UNK", "PAD")]
+
+
+def want(t):
+    import pyopenjtalk
+    return sounds(pyopenjtalk.g2p(say(t)).split())
+
+
+def pieces(au, most):
+    """声の切れ目（静かな所）で、短く区切る。長く聞かせると、書き取りが抜ける"""
+    f = 320; e = np.sqrt(np.convolve(np.array([np.mean(au[i:i + f] ** 2) for i in range(0, len(au) - f, f)]), np.ones(5) / 5, "same"))
+    low, out, a = max(1e-4, np.percentile(e, 95) * .05), [], 0
+    while (len(e) - a) * f / 16000 > most:
+        w = e[a + 75:a + int(most * 50)]; q = np.flatnonzero(w < low)      # 1.5秒から先の、静かな所の最後。無ければ、いちばん静かな所
+        k = a + 75 + (int(q[-1]) if len(q) else int(w.argmin())); out.append((a * f, k * f)); a = k
+    return out + [(a * f, len(au))]
+
+
+def hear(audio):
+    """区切りを変えて3回聞く。1回ごとの、聞こえた音の並びを返す"""
+    import torch
+    from transformers import HubertForCTC, Wav2Vec2Processor
+    try:
+        P, N = Wav2Vec2Processor.from_pretrained(RULES["sound_model"]), HubertForCTC.from_pretrained(RULES["sound_model"]).eval()
+    except OSError:
+        raise RuntimeError("音を書き取る道具がまだ入っていない。setup.py を1回動かしてから、もう一度 go")
+    pad, out = P.tokenizer.pad_token_id, []
+    for most in RULES["sound_cut_sec"]:
+        o = []
+        for a, b in pieces(audio, most):
+            x = np.concatenate([np.zeros(16000, "f4"), audio[a:b], np.zeros(8000, "f4")])
+            with torch.no_grad():
+                g = N(**P(x, sampling_rate=16000, return_tensors="pt")).logits[0].argmax(-1).tolist()
+            o += P.tokenizer.convert_ids_to_tokens([v for i, v in enumerate(g) if (i == 0 or v != g[i - 1]) and v != pad])
+        out.append(sounds(o))
+    return out
+
+
+def odd(parts, heards):
+    """文ごとの音と、聞こえた音を比べて、違う文を返す {文の番号: [台本の音 → 声の音]}。
+    2音より多く違う所だけ。続けて6音より多く抜けた回は、書き取りの抜けで、間違いか分からない。分かる回が全部違うと言った所を、間違いにする（全部の回で抜けていたら、本当に話していない）"""
+    al, at = sum(parts, []), [i for i, k in enumerate(parts) for _ in k]
+    P = [[(a, b, got[c:e], c == e and b - a >= 6) for op, a, b, c, e in difflib.SequenceMatcher(None, al, got, autojunk=False).get_opcodes() if op != "equal" and max(b - a, e - c) >= 2] for got in heards]
+    near, bad = lambda x, y: x[0] <= y[1] + 2 and y[0] <= x[1] + 2, {}
+    for d in (d for p in P for d in p):
+        if all(any(near(d, y) and (y[3] or not d[3]) for y in p) for p in P):
+            i = at[min(d[0], len(at) - 1)]; t = f"{' '.join(al[d[0]:d[1]]) or '無し'} → {' '.join(d[2]) or '無し'}"
+            t in bad.setdefault(i, []) or bad[i].append(t)
     return bad
+
+
+def check(audio, script):
+    """話す声が、台本と同じ音か。どの言葉も同じように比べる"""
+    bad = odd([want(l) for l in script], hear(audio))
+    print(f"    音が台本と同じ文: {len(script) - len(bad)}/{len(script)}")
+    return [f"読み間違い {i + 1}文目「{script[i]}」: 台本の音と違う（{'、'.join(v[:3])}）" for i, v in sorted(bad.items())]
