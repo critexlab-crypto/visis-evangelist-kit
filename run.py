@@ -59,7 +59,7 @@ EXEC = "run.py を動かす時は、exec に yield_ms=300000 を付けて、終�
 GO = {"blog": ("くわしくは、ブログはこちらへ。", "ブログはこちらへ", "この記事を読む"), "skinbook": ("くわしくは、肌図鑑はこちらへ。", "肌図鑑はこちらへ", "この章を読む"),
       "home": (None, "VISISはこちらへ", "VISISを見る")}
 # どの動画でも同じ。悪く言う時の言い方（種類を丸ごと悪く言うと、入れていない所まで悪く言う事になる）
-WARUI = "**悪いと言う時は、物の名前でなく、成分の働きで言う**：「〜クリームはだめ」でなく「界面活性剤が、ラメラを溶かす」。会社や商品の名前は出さない。働きは、記事のとおりに言い切る。"
+WARUI = "**悪いと言う時は、物の名前でなく、成分の働きで言う**：「〜クリームはだめ」でなく「界面活性剤が、ラメラを溶かす」。会社や商品の名前は出さない。働きは、記事のとおりに言い切る。**「必ず」「安全」「一番」「初めて」は、台本、フックの案、題名、投稿文のどこにも書かない**。"
 LYRIC = """記事 {art} を読み、歌詞を書いて {out} に置く。書くのは歌詞だけ。絵や場面は、曲ができてから決めるので、図も見ない。
 形: {{"goal":"見た人が、何を分かるようになるか","example":"歌の中で見せる実物を1つ","drafts":[{{"story":["つかみ","わけ","答え"],"lines":[{{"text":"歌詞の1行","from":"article.txt の文を1字も変えずに写す"}}]}} を3案],"title":"PR ...","caption":"...","evidence":[]}}
 **3案書く**：切り口を変える（ふだんの場面から始める、みんなが信じている事をひっくり返す、起きる結果から始める、など）。同じ行を使い回さない（ほかの案と同じ行は2行まで）。見る担当が一番良い1案を選ぶ。選んだ後は直さないので、どの案も、そのまま歌にできる出来にする。
@@ -318,8 +318,8 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             sc = [] if self.k == "song" else self.scenes([i for i in range(len(L))], len(L)); prompts.orders(self.k, sc, self.set())
         except ValueError as e:
             bad.append(str(e))
-        if loose:                                                # 見る担当の言い換えを入れる時は、字数の少しの超えや、フックの形では止めない
-            bad = [b for b in bad if not re.match("フックの案|歌詞の|head は|最初の1文がフック|短い文のぶつ切り|文の終わりが3回|文が途中で切れて|1文が長い（4[0-9]字|1枚の絵で話す文が長い（(4[5-9]|5[0-4])字", b)]
+        if loose:                                                # 見る担当の言い換えを入れる時は、字数の少しの超え、フックの形、図の数では止めない（絵が文と同じ事の方が大事）
+            bad = [b for b in bad if not re.match("フックの案|歌詞の|head は|最初の1文がフック|短い文のぶつ切り|文の終わりが3回|文が途中で切れて|1文が長い（4[0-9]字|1枚の絵で話す文が長い（(4[5-9]|5[0-4])字|説明の絵[0-9]+場面のうち", b)]
         if bad:
             self.ruling("\n".join(bad))
 
@@ -419,6 +419,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             only = all(b.startswith(review.MEAN) for b in bad)       # 絵の違いだけ
             hard, n = any(b.startswith(tuple(x + ":" for x in review.ITEMS["yakki"][:4])) for b in bad), self.s.get("swap", 0)
             old = open(f, encoding="utf-8").read()
+            why = ""
             for how in ((True, True), (False, True), (True, False)) if n < 2 else ():   # 文と絵の両方、だめなら片方だけ。絵の入れ替えは、この1回だけ
                 if n and how[1]:
                     continue
@@ -427,13 +428,15 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 try:
                     Job.st_台本のチェック(self, True)
                 except Bad as e:
-                    open(f, "w", encoding="utf-8").write(old); print(f"言い換えを入れると、プログラムの検査で不合格: {e}"); continue
+                    open(f, "w", encoding="utf-8").write(old); why = str(e); continue
                 self.s["swap"], self.s["script"] = n + 1, sha(f)
                 self.s.setdefault("note", []).append("台本: 見る担当の言い換えを入れた: " + " / ".join(bad))
                 print("[自動の直し] 見る担当の言い換えを、台本に入れた")
                 if not hard:
                     self.pick(f)
                     return self.keep("台本", ["script.json"])
+            if why:                                              # 3通りとも合わなかった時だけ出す。途中で「不合格」と出すと、合格しているのに止まる（12月31日）
+                self.s.setdefault("note", []).append("台本: 見る担当の言い換えが、そのままでは入らなかった: " + why)
             if only:                                             # 絵だけの違いでは止めない。入れ替えの案が使えなければ、元の絵のまま進む
                 self.s.setdefault("note", []).append("台本: " + " / ".join(bad)); self.pick(f)
                 return self.keep("台本", ["script.json"])
