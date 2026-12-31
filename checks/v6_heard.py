@@ -62,13 +62,36 @@ def check_song(got, script, starts):
 
 
 def sounds(x):
-    """声にならない音（大文字）は小文字にそろえ、間や印は捨てる"""
-    return [p if p in ("N", "cl") else p.lower() for p in x if p not in ("pau", "sil", "sp", "SOS", "EOS", "UNK", "PAD")]
+    """声にならない音（大文字）は小文字にそろえ、間や印は捨てる。「いう」は「ゆう」と言うのがふつうなので、同じ音にそろえる"""
+    o = []
+    for p in (p if p in ("N", "cl") else p.lower() for p in x if p not in ("pau", "sil", "sp", "SOS", "EOS", "UNK", "PAD")):
+        if p == "u" and o[-1:] == ["i"]:
+            o.pop(); c = o.pop() if o and o[-1] in SOFT else ""
+            o += [SOFT.get(c, "y"), "u"]
+        o.append(p)
+    return o
+
+
+SOFT = {**{c: c + "y" for c in "kgnhbpmr"}, "sh": "sh", "ch": "ch", "j": "j", "ts": "ch"}
 
 
 def want(t):
     import pyopenjtalk
     return sounds(pyopenjtalk.g2p(say(t)).split())
+
+
+def ways(t):
+    """その文の、正しい読みの一覧。読みの辞書も間違える（「多い分」を「わけ」と読む）ので、辞書を2つ使い、読みが分かれた所は、どちらでもよい"""
+    import pyopenjtalk
+    from janome.tokenizer import Tokenizer
+    b = "".join(x.phonetic if x.phonetic != "*" else x.surface for x in Tokenizer().tokenize(say(t)))
+    a, b = want(t), sounds(pyopenjtalk.g2p(b).split())
+    ops = difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
+    out = [[]]
+    for op, i, j, k, l in ops:
+        both = [a[i:j]] if op == "equal" or len(out) >= 32 else [a[i:j], b[k:l]]
+        out = [o + x for o in out for x in both]
+    return out
 
 
 def pieces(au, most):
@@ -125,18 +148,18 @@ def odd(parts, heards):
     return bad
 
 
-def again(audio, parts, bad, spans):
+def again(audio, script, bad, spans):
     """「違う」と出た文だけ、その文の声だけを切り出して、もう一度聞く。長い声の中では、正しい言葉でも聞き落とす事がある（12月31日）。それでも違う文だけを返す"""
     for i in list(bad):
         a, b = spans[i]
-        if not odd([parts[i]], hear(audio[max(0, int((a - .15) * 16000)):int((b + .15) * 16000)])[:1]):
+        got = hear(audio[max(0, int((a - .15) * 16000)):int((b + .15) * 16000)])[:1]
+        if any(not odd([w], got) for w in ways(script[i])):
             del bad[i]
     return bad
 
 
 def check(audio, script, spans):
     """話す声が、台本と同じ音か。どの言葉も同じように比べる。spans: 1文ごとの、始まりと終わりの時刻"""
-    parts = [want(l) for l in script]
-    bad = again(audio, parts, odd(parts, hear(audio)), spans)
+    bad = again(audio, script, odd([want(l) for l in script], hear(audio)), spans)
     print(f"    音が台本と同じ文: {len(script) - len(bad)}/{len(script)}")
     return [f"読み間違い {i + 1}文目「{script[i]}」: 台本の音と違う（{'、'.join(v[:3])}）" for i, v in sorted(bad.items())]
