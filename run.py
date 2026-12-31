@@ -137,8 +137,13 @@ class Job:
         try:
             getattr(self, "st_" + ("動く絵" if STAGES[self.s["at"]] in ("動く絵", "チェック2") else "台本のチェック"))()
         except (Wait, Bad) as e:
-            print(f"まだだめ。直してからもう一度:\n{e}"); return 1
+            self.why("下見", e); print(f"まだだめ。直してからもう一度:\n{e}"); return 1
         print("プログラムの下見は合格"); return 0
+
+    def why(self, name, e):
+        """だめだった理由を、出た文のまま why.txt に残す。後で、どこで一番つまずくかを数えて、最初の頼み方を直すため"""
+        with open(self.p("why.txt"), "a", encoding="utf-8") as f:
+            f.write(f"【{name}】{e}\n")
 
     def ruling(self, text):
         """不合格を、止めるか、1回直した後なら出すか決める。薬機法、PR、QR、名前、中身の間違い、壊れた動画は、必ず止める。"""
@@ -594,7 +599,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 raise
             if self.s.get("reread"):
                 raise Bad(f"{e}\nかなで渡しても、この声では正しく読めない。その言葉だけ、同じ意味の、別のふだんの言葉に変える（例：「乾燥に導くんです」→「乾燥してしまうんです」）")
-            self.s["reread"] = no
+            self.s["reread"] = no; self.why("声の録り直し", e)
             print(f"[自動の直し] 読み間違いがあったので、{[i + 1 for i in no]}文目を録り直す")
             voice.make([x["text"] for x in c["lines"]], self.set()["voice"], self.d, no, self.set().get("character", ""))
             self.keep("声", ["voice.wav"]); self.st_テロップ()
@@ -778,7 +783,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             except Wait as e:
                 return self.end(f"【{name}】次にする事:\n{e}", 0)
             except Bad as e:
-                seen = self.seen(name)
+                self.why(name, e); seen = self.seen(name)
                 f = self.s["fix"].setdefault(name, [])
                 if seen not in f:
                     f.append(seen)
