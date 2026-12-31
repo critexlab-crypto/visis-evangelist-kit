@@ -67,6 +67,9 @@ _h.hear = lambda au: [_h.want(_pp[0])] if len(au) < 40000 else [_h.want("明日�
 _v = lambda t, k: any(not _h.odd([w], [_h.want(k)]) for w in _h.ways(t))
 ok("読みの辞書の間違いで、正しい声を止めない", _v("油が多い分、乳化の役目に加えて、形を保つ成分も入ります。", "あぶらがおおいぶん、にゅうかのやくめにくわえて、かたちをたもつせいぶんもはいります。") and _v("長く置く物ではない、という前提で見てください。", "ながくおくものではない、とゆうぜんていでみてください。"))
 ok("辞書が2つでも、本当の読み間違いは止まる", not _v("油が多い分、乳化の役目に加えて、形を保つ成分も入ります。", "あぶらがおおいぶん、ちちかのやくめにくわえて、かたちをたもつせいぶんもはいります。") and not _v("皮膚の表面の、薄い膜です。", "かわふのひょうめんの、うすいまくです。"))
+import review as _rv, tempfile as _tf
+_ud = _tf.mkdtemp(); json.dump({"lines": [{"text": "あ", "scene": {"type": "show", "cut": "手に取る"}}, {"text": "い", "scene": {"type": "show", "cut": "しくみ"}}]}, open(_ud + "/script.json", "w"), ensure_ascii=False)
+ok("見る担当に、もう使った絵の型を伝える", "（手に取る）は選ばない" in _rv.used(_ud))
 import verify as _vf; ok("試験がだめな時は、だめな試験の理由だけを出す", _vf.why("[OK] あ\n    × い\n[NG] う\n    [合格] え\n    × お\n[OK] か\n    [調べられない] Error", "") == ["[NG] う", "    × お"])
 def _say(*w): return sum([_h.want(x) for x in w], [])
 _good, _cut = _say(*_L), _P[0] + _P[1] + _P[2] + _P[3][:4] + _P[3][24:]
