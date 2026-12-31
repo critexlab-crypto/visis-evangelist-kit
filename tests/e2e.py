@@ -72,6 +72,7 @@ _ud = _tf.mkdtemp(); json.dump({"lines": [{"text": "あ", "scene": {"type": "sho
 ok("見る担当に、もう使った絵の型を伝える", "（手に取る）は選ばない" in _rv.used(_ud))
 _wj = run.Job.__new__(run.Job); _wj.p = lambda *a: os.path.join(_ud, *a); _wj.why("声", "理由A"); _wj.why("台本のチェック", "理由B")
 ok("だめだった理由を、出た文のまま残す", open(_ud + "/why.txt", encoding="utf-8").read() == "【声】理由A\n【台本のチェック】理由B\n")
+ok("小数点の数字と年は、かなで渡す", voice.reading("角質層は、0.02ミリです。") == "角質層は、レーテンゼロニーミリです。" and voice.reading("2025年に、3人") == "ニセンニジューゴネンに、3人")
 import verify as _vf; ok("試験がだめな時は、だめな試験の理由だけを出す", _vf.why("[OK] あ\n    × い\n[NG] う\n    [合格] え\n    × お\n[OK] か\n    [調べられない] Error", "") == ["[NG] う", "    × お"])
 def _say(*w): return sum([_h.want(x) for x in w], [])
 _good, _cut = _say(*_L), _P[0] + _P[1] + _P[2] + _P[3][:4] + _P[3][24:]
