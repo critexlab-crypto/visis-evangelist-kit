@@ -125,8 +125,18 @@ def odd(parts, heards):
     return bad
 
 
-def check(audio, script):
-    """話す声が、台本と同じ音か。どの言葉も同じように比べる"""
-    bad = odd([want(l) for l in script], hear(audio))
+def again(audio, parts, bad, spans):
+    """「違う」と出た文だけ、その文の声だけを切り出して、もう一度聞く。長い声の中では、正しい言葉でも聞き落とす事がある（12月31日）。それでも違う文だけを返す"""
+    for i in list(bad):
+        a, b = spans[i]
+        if not odd([parts[i]], hear(audio[max(0, int((a - .15) * 16000)):int((b + .15) * 16000)])[:1]):
+            del bad[i]
+    return bad
+
+
+def check(audio, script, spans):
+    """話す声が、台本と同じ音か。どの言葉も同じように比べる。spans: 1文ごとの、始まりと終わりの時刻"""
+    parts = [want(l) for l in script]
+    bad = again(audio, parts, odd(parts, hear(audio)), spans)
     print(f"    音が台本と同じ文: {len(script) - len(bad)}/{len(script)}")
     return [f"読み間違い {i + 1}文目「{script[i]}」: 台本の音と違う（{'、'.join(v[:3])}）" for i, v in sorted(bad.items())]

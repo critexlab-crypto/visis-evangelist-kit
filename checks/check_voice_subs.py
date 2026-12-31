@@ -29,13 +29,13 @@ def main(folder):
     song = lambda: D["meta"]["kind"] == "song"
 
     def words():
-        if not song():
-            return v6_heard.check(D["audio"], D["script"])
-        starts, p = [], 0                                        # 1行ごとの、最初のテロップの時刻
-        at = [x["start"] for x in D["subs"] for _ in norm(x["text"])]
+        spans, p = [], 0                                         # 1行ごとの、最初のテロップの始まりと、最後のテロップの終わり
+        at = [x for x in D["subs"] for _ in norm(x["text"])]
         for l in D["script"]:
-            starts.append(at[p]); p += len(norm(l))
-        return v6_heard.check_song(v6_heard.lines_at(D["audio"], D["script"]), D["script"], starts)
+            n = len(norm(l)); spans.append((at[p]["start"], at[p + n - 1]["end"])); p += n
+        if not song():
+            return v6_heard.check(D["audio"], D["script"], spans)
+        return v6_heard.check_song(v6_heard.lines_at(D["audio"], D["script"]), D["script"], [a for a, _ in spans])
 
     return run([
         ("ファイル", files, 0),
