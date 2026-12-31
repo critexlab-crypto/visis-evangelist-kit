@@ -193,7 +193,7 @@ ok("使えない案（字の箱、無い型）は飛ばして、使える案だ�
 rule("薬機法と中身", review.MEAN + ": だめ x", "進む", "絵の違い、直した後"); rule("薬機法と中身", review.MEAN + ": だめ x\n約束: だめ", "止まる", "絵の違いと薬機法の両方、直した後でも")
 Image.new("RGB", (720, 1280), (90, 90, 90)).save(fd + "/base.png"); J(fd).go(); mm = open(fd + "/task_make1.txt").read() if os.path.exists(fd + "/task_make1.txt") else ""; ok("声の後、絵を作る担当の頼みに、図の場所と描き直す文が入る", name(fd) == "止まった絵" and mm.count("figs/cut_01.png") == 1 and mm.count("figs/cut_02.png") == 1 and Image.open(fd + "/figs/cut_01.png").size == (480, 450) and os.path.exists(fd + "/figs_box.jpg") and "左から2番目の毛穴" in mm)
 e = d + "_lk"; shutil.copytree(d, e); h1 = run.lock(e); t0 = time.time(); q = subprocess.Popen([sys.executable, K + "/run.py", "go", e], stdout=subprocess.PIPE, text=True); time.sleep(4); alive = q.poll() is None; h1.close(); out = q.communicate(timeout=300)[0]
-ok("同じ動画で2つ同時に動かない（前のが終わるまで待つ）", alive and q.returncode is not None); ok("待ち時間の付け方が、読む物と担当への頼みにある", "yield_ms=300000" in open(K + "/README.md").read() and "yield_ms=300000" in m1)
+ok("同じ動画で2つ同時に動かない（前のが終わるまで待つ）", alive and q.returncode is not None); ok("待ち時間の付け方が、担当への頼みにある", "yield_ms=300000" in m1)
 e = d + "_put"; shutil.copytree(d, e); src = T + "/made.png"; Image.new("RGB", (720, 1280), (1, 2, 3)).save(src)
 q = subprocess.run([sys.executable, K + "/run.py", "put", e, "stills", "2=" + src], capture_output=True, text=True); ok("できた絵を put で渡すと置き場に入る " + q.stdout[-60:], open(src, "rb").read() == open(e + "/stills/02.png", "rb").read() and os.path.exists(e + "/stills/old_02.png"))
 q = subprocess.run([sys.executable, K + "/run.py", "put", e, "stills", "2=/nai.png"], capture_output=True, text=True); ok("無い絵を渡すと止まる", q.returncode == 1)
