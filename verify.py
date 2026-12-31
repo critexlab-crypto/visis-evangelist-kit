@@ -4,7 +4,7 @@ python verify.py          確かめる（全部だと数分。--quick で中身�
 python verify.py --write  一覧を作る（置き場を作る人だけ）
 python 新しい一式/verify.py into 今の一式  新しい物に入れ替える。設定と作りかけの動画は残る
 """
-import hashlib, json, os, shutil, subprocess, sys, time, urllib.parse, urllib.request
+import hashlib, json, os, re, shutil, subprocess, sys, time, urllib.parse, urllib.request
 import settings                                                  # 一時置き場を広い所にする
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIST, URL = "files.json", os.environ.get("VISIS_KIT_URL", "https://raw.githubusercontent.com/critexlab-crypto/visis-evangelist-kit/main/files.json")   # 置き場の一覧。空にすると、手元の一覧だけで見る
@@ -76,6 +76,16 @@ def into(to):
     print("入れ替えた物:", "、".join(diff) or "無い"); return subprocess.call([sys.executable, os.path.join(to, "verify.py"), "--quick"])
 
 
+def why(out, err):
+    """だめだった試験だけの、名前と理由。合格した試験の中の「わざと間違えた物を止めた」文は出さない"""
+    got, ng = [], False
+    for x in out.splitlines():
+        ng = x.startswith("[NG]") or ng and x[:1] in (" ", "")
+        if ng and re.match(r"\[NG\]|\s*(×|\[不合格\]|\[調べられない\])", x):
+            got.append(x)
+    return got[:20] or [x for x in err.splitlines() if x.strip()][-4:]
+
+
 def main():
     if sys.argv[1:2] == ["into"]:
         return into(os.path.abspath(os.path.expanduser(sys.argv[2])))
@@ -88,7 +98,7 @@ def main():
             r = subprocess.run([sys.executable, os.path.join(HERE, t)], capture_output=True, text=True)
             print("合格" if not r.returncode else "だめ", t)
             if r.returncode:
-                bad.append(f"試験がだめ: {t}\n    " + "\n    ".join([x for x in (r.stdout + r.stderr).splitlines() if x.startswith("[NG]") or "Error" in x][-4:]))
+                bad.append(f"試験がだめ: {t}\n    " + "\n    ".join(why(r.stdout, r.stderr)))
     print("\n".join("× " + b for b in bad) or "全部合格")
     return int(bool(bad))
 
