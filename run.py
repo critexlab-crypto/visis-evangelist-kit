@@ -20,7 +20,7 @@ import verify
 
 def guard(a):
     """ほかのプログラムを読む前に、毎回、中身が一覧と同じか見る。違えば自動で取り直して続ける。
-    置き場（GitHub）を見に行くのは、新しい動画を始める時の1回だけ（Muse は、外を見るたびに許可のボタンを出す）。つながらない時は、手元の一覧で見る"""
+    置き場（GitHub）を見に行くのは、新しい動画を始める時の1回だけ（Muse は、外を見るたびに許可のボタンを出す）。見られない時は、古い検査のまま作らないように、止めて使用者に聞く"""
     def fix(net):
         bad = verify.same(net)
         if bad and not os.environ.get("VISIS_FIXED") and verify.repair():
@@ -31,7 +31,7 @@ def guard(a):
         try:
             fix(True)
         except RuntimeError as e:
-            print(f"置き場を見られないので、手元の一式で進めます（{e}）", flush=True)
+            print(f"止めました。置き場を見られないので、道具が最新か分かりません（{e}）。\n[使用者に聞く]「raw.githubusercontent.com を見る許可が出たら『許可する』を押してください」。押してもらったら、同じ命令をもう一度。\n「今の道具のままでいい」と言われた時だけ、頭に VISIS_KIT_URL= を付けて動かす", flush=True); sys.exit(3)
     try:
         bad = fix(False)
     except RuntimeError as e:
@@ -913,7 +913,7 @@ def articles(kind, word=None):
     a = []
     for p in (1, 2, 3):                                          # 1ページに30本ずつ
         q = urllib.request.Request(f"https://visis.jp/blogs/{b}.atom?page={p}", headers={"User-Agent": "Mozilla/5.0"})
-        t = urllib.request.urlopen(q, timeout=30).read().decode("utf-8", "replace")
+        t = urllib.request.urlopen(q, timeout=240).read().decode("utf-8", "replace")
         n = [(html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", n)).strip(), u) for e in re.findall(r"(?s)<entry>.*?</entry>", t) for n in re.findall(r"(?s)<title>(.*?)</title>", e)[:1] for u in re.findall(r'<link[^>]*href="([^"]+)"', e)[:1]]
         if not set(n) - set(a):
             break

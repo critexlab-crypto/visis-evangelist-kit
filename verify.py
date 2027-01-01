@@ -23,10 +23,10 @@ def now():
 
 
 def get(name):
-    """置き場から1つ取る。つながらない時は3回まで"""
+    """置き場から1つ取る。Muse は許可のボタンが押されるまで返事を待たせるので、長く待つ（短いと、押す前に時間切れになり、古い一式のまま進む。1月1日）"""
     for i in range(3):
         try:
-            return urllib.request.urlopen(URL.rsplit("/", 1)[0] + "/" + urllib.parse.quote(name), timeout=20).read()
+            return urllib.request.urlopen(URL.rsplit("/", 1)[0] + "/" + urllib.parse.quote(name), timeout=240 if i == 0 else 20).read()
         except OSError as e:
             err = e; time.sleep(2 * i)
     raise RuntimeError(f"置き場につながらない（{err}）")
