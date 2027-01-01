@@ -68,6 +68,7 @@ LYRIC = """記事 {art} を読み、歌詞を書いて {out} に置く。書く�
 **先に、記事の一番言いたい事を1文で決める**。3案とも、切り口が違っても、言いたい事はそれにする。見る担当が、1行ずつ記事の文と並べて、同じ意味かを見る。
 **良い歌詞の基準**：
 ・**from と同じ意味**：短くしてよいが、別の物や別の出来事に変えない（記事が「ダメージになる」なら「傷が増える」にしない）。同じ from を使うのは2行まで（それより多いと、同じ話の繰り返しになる）。
+・**記事より強く言わない**：記事が「負担になる」なら「壊す」にしない。「〜の事がある」を「〜だ」にしない。別の文の強い言葉を、ここに持って来ない。
 ・**言う事は1つだけ**：先に story に、4行ごとの話を1文ずつ、3つ書く。つなげて読むと、1つの話になる事。記事の全部を入れない。story に要らない話は、良い話でも捨てる。
 ・**12行。4行で1つの話**：1から4行目＝つかみ（見る人のふだんの場面か、え、そうなの？と思う事）、5から8行目＝そのわけ（何がそうするのかを、最初に名前で言う）、9から12行目＝サビ（答え。新しい物の話を出さず、前の8行に出た物だけで締める。最後の2行で、この歌で一番言いたい事を言い切る）。
 ・**1行が1つの文で、絵が浮かぶ**：「前半、後半」を「、」で分け、合わせて7字から16字。「〜すれば、〜になる」「〜は、〜だ」のように、前半と後半で意味がつながる。名前だけの行（「〜という、〜層」「〜のために、〜剤」）は書かない。
@@ -76,8 +77,10 @@ LYRIC = """記事 {art} を読み、歌詞を書いて {out} に置く。書く�
 ・{warui}
 ・**耳で1回聞いて分かる言葉だけ**。声に出して読み、ふつうの日本語で言わない縮め方（「守るで決まる」「壁を一時溶かす」）は直す。むずかしい名前は2つまで。説明の行は作らない。「〜だよ」「〜してね」の話しかけは3行まで。
 見本（形だけまねる。言葉は使わない）：「洗いすぎれば、バリアが泣く／こすって落とせば、傷が付く／水で流せば、汚れはほどく／やさしく洗えば、すぐ片付く」
-**歌い出しの1行目**は、流し見の指を止める言葉。次の型のどれかで、題名と同じ言葉を入れて言い切る（最初の画面に、大きな見出しとしても出る）。
+{rap}**歌い出しの1行目**は、流し見の指を止める言葉。次の型のどれかで、題名と同じ言葉を入れて言い切る（最初の画面に、大きな見出しとしても出る）。
 {kinds}"""
+RAP = """**この歌はラップ**（使用者の希望：{style}）。韻を、いちばん大事にする：4行のうち3行は、終わりの2音の響き（母音）を、**違う言葉で**そろえる（時代・バイバイ・正体／負担・普段・判断）。「守る・見つめる・答える」のように「る」や「す」が同じだけの行は、韻に数えない。先に、響きのそろう言葉を3つ選んでから、行を書く。
+"""
 TALK = "(だよ|だね|よね|てね|ようね|です|ます|ません|しよう|みよう|なの|かな)[。！？!?]?$"
 # 1本ずつで完結（お客さんが順番を変えて出しても通じるように）。4種類とも同じ
 SERIES = "次回|前回|前の動画|次の動画|この前の|昨日の動画|明日の動画|第[0-9０-９一二三四五六七八九十]+[話回]|シリーズ|続きは(また|次|明日)|また(次|明日|今度)"
@@ -213,7 +216,7 @@ class Job:
         self.article()
         if self.k == "song":
             if not os.path.exists(self.p("script.json")):
-                raise Wait(self.give("script", LYRIC.format(warui=WARUI, art=self.p("article.txt"), out=self.p("script.json"), kinds="\n".join(f"・{k}：{v}" for k, v in hook.KIND.items())), [self.p("article.txt"), os.path.join(HERE, "checks", "review_yakki.md")],
+                raise Wait(self.give("script", LYRIC.format(rap=RAP.format(style=self.set()["style"]) if "ラップ" in self.set().get("style", "") else "", warui=WARUI, art=self.p("article.txt"), out=self.p("script.json"), kinds="\n".join(f"・{k}：{v}" for k, v in hook.KIND.items())), [self.p("article.txt"), os.path.join(HERE, "checks", "review_yakki.md")],
                                      ["声に出して、手拍子に合わせて歌えるか。1行だけ長い、短いが無いか", "続けて読んで、同じ言葉や同じ話が何度も出ていないか", "歌だけ聞いて、何の話で、何が答えか分かるか", "どの行も、from の文と同じ意味か", "review_yakki.md の1から7を、自分で全部合格にできるか"], True))
             return
         n = figs.get(self.d)
@@ -244,7 +247,7 @@ part は、図の1か所だけを、形が分かるように書く（毛穴、�
 """ if n else """**説明の絵（type "show"）は、cut に絵の型の名前を書くだけ**。続けて同じにしない：
 """) + "\n".join(f"・{w} → {k}" for k, (w, _, _) in prompts.CUTS.items()) + """
 「人の場面」の形：{"type":"show","cut":"人の場面","place":"寝室の窓ぎわ","do":"床に座り、両手をひざに置いて、ゆっくり息を吸っている","board":[]}
-「しくみ」の形：{"type":"show","cut":"しくみ","do":"丸いカプセルを半分に切った断面。小さな粒が2列に並んだ膜が1枚あり、中に水が入っている","board":[]}
+「しくみ」の形：{"type":"show","cut":"しくみ","do":\"""" + prompts.MIHON + """\","board":[]}（do は書き方の見本。写さずに、その文の物の形を書く）
 語り部（type "narrator"）は2場面まで。口は動かさず、声だけ流れる。shot は「顔の寄り」か「人の引き」。show には、しぐさだけを短く書く（例：首をかしげる）。
 **絵の元**：VISISの商品＝type "product"、photo に No.0 か No.1 か No.2（公式の写真をプログラムが動かす）／説明の絵＝記事の図か cut／字と数字＝board。
 VISISの商品は、VISISの商品の話をする文だけに出す。成分や他社の話の横に出さない。
@@ -306,7 +309,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         n = [len(split.norm(t)) for t in L]
         if self.k == "song":
             fr = [x.get("from", "") for x in c["lines"]]
-            bad += self.lyric(L, c.get("story") or ()) + [f"同じ記事の文から{fr.count(f)}行も書いている（2行まで）: 「{f[:40]}」。同じ話の繰り返しになるので、別の文の話にする" for f in dict.fromkeys(fr) if fr.count(f) > 2]
+            bad += self.lyric(L, c.get("story") or (), "ラップ" in self.set().get("style", "")) + [f"同じ記事の文から{fr.count(f)}行も書いている（2行まで）: 「{f[:40]}」。同じ話の繰り返しになるので、別の文の話にする" for f in dict.fromkeys(fr) if fr.count(f) > 2]
         if self.k == "talk":
             same = [w for w in re.findall(r"[一-龥]{2,}|[ァ-ヴー]{3,}|[A-Za-z]{3,}", c["title"]) if w in L[0] and w != "PR"]
             ask = re.search(r"[？?]|ません|実は|じつは|知らない|違|なのに|損", L[0])
@@ -341,7 +344,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         again += [f"語り部の写し方が前の動画と同じ（{x['shot']}）。「{'、'.join(sorted(prompts.FACE['narrator'] - shot))}」にする" for x in sc if x.get("type") == "narrator" and len(shot) == 1 and x.get("shot") in shot]
         return again + figs.check(c["lines"], figs.count(self.d), c.get("photo_only")) + prompts.look(self.k, c["lines"]) + v11_glyph.check([t for x in c["lines"] for t in (x.get("scene") or {}).get("board") or []]) + ([] if "scene" in c["lines"][0] else ["最初の文に場面が無い"])
 
-    def lyric(self, L, story=()):
+    def lyric(self, L, story=(), rap=False):
         """歌詞の形：長さがそろい、韻を踏み、同じ言葉ばかりでなく、話し言葉でない"""
         import v6_heard
         n, bad = [len(split.norm(t)) for t in L], []
@@ -374,6 +377,8 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         if len(no) > 4:
             bad.append(f"「ない」で終わる行が{len(no)}行ある（4行まで）。「〜になる」「〜が泣く」のように、見える姿で言う")
         half = lambda t: re.split("[、 　]", t.strip("、。"))
+        hs = [x for t in L for x in half(t)]
+        bad += [f"「{x}」が{hs.count(x)}回ある。同じ言葉の繰り返しは、韻ではない。響きの同じ、別の言葉にする" for x in dict.fromkeys(hs) if x and hs.count(x) > 1]
         for i in range(0, len(L), 4):
             w = [[k.surface for k in split._t.tokenize(half(t)[-1])][-1] for t in L[i:i + 4]]
             bad += [f"歌詞の{i + 1}行目からの4行で、「{x}」で終わる行が{w.count(x)}行ある（2行まで）。響きの同じ、別の言葉にする" for x in dict.fromkeys(w) if w.count(x) > 2 and x != "ない"]
@@ -387,8 +392,8 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 bad.append(f"サビに、前の8行に無い「{x[-1]}」の話が出ている: 「{t}」。この歌の話で締める")
         for i in range(0, len(L), 4):
             e = [tail(t) for t in L[i:i + 4]]
-            if len(e) == 4 and max(sum(x[k] == y[k] for y in e) for x in e for k in (0, 1)) < 3:
-                bad.append(f"歌詞の{i + 1}行目からの4行で、行の終わりがそろっていない（{'、'.join(re.split('[、 　]', t.strip('、。'))[-1] for t in L[i:i + 4])}）。3行は、終わりの2音の響きか、終わりの1字をそろえる")
+            if len(e) == 4 and max(sum(x[k] == y[k] for y in e) for x in e for k in ((1,) if rap else (0, 1))) < 3:
+                bad.append(f"歌詞の{i + 1}行目からの4行で、行の終わりがそろっていない（{'、'.join(re.split('[、 　]', t.strip('、。'))[-1] for t in L[i:i + 4])}）。3行は、終わりの2音の響き{'（母音）を、違う言葉でそろえる。ラップなので、終わりの1字だけでは足りない' if rap else 'か、終わりの1字をそろえる'}")
         return bad
 
     def facts(self, c):
@@ -505,12 +510,12 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 if not src:
                     import v6_heard
                     open(self.p("suno.txt"), "w", encoding="utf-8").write("\n\n".join(f"[{k}]\n" + "\n".join(v6_heard.say(t) for t in L[i:i + 4]) for i, k in ((0, "Verse"), (4, "Verse"), (8, "Chorus"))))
-                    who = "男性" if "男" in self.set().get("character", "") else "女性"
+                    like = self.set().get("style") or "J-POP"; who = "" if re.search("男|女", like) else "男性の声、" if "男" in self.set().get("character", "") else "女性の声、"
                     raise Wait(f"""使用者に、次をそのまま渡す。曲が届いたら {self.p("song.mp3")}（wav なら song.wav）に置いて go。
-曲を作ってください。1. Suno を開き、歌詞を自分で入れる形（Custom）にする。 2. 歌詞の所に、下の歌詞を貼る。 3. 曲の感じの所に「{who}の声、はっきりした日本語、イントロなし、短い曲、J-POP」と入れる（好きな感じに変えてよい）。 4. できた曲を聞いて、言葉がはっきり聞こえて、読み間違いが無い物を選び、ここに送る。PRに使うので、仕事で使ってよい契約（有料）の時に作った曲にする。
+曲を作ってください。1. Suno を開き、歌詞を自分で入れる形（Custom）にする。 2. 歌詞の所に、下の歌詞を貼る。 3. 曲の感じの所に「{who}{like}、はっきりした日本語、イントロなし、短い曲」と入れる（好きな感じに変えてよい）。 4. できた曲を聞いて、言葉がはっきり聞こえて、読み間違いが無い物を選び、ここに送る。PRに使うので、仕事で使ってよい契約（有料）の時に作った曲にする。
 {open(self.p("suno.txt"), encoding="utf-8").read()}""")
                 try:
-                    a, b = align.song_cut(src, L, self.p("voice.wav"))
+                    a, b = align.song_cut(src, L, self.p("voice.wav"), self.p("tail.wav"))
                 except ValueError as e:
                     os.replace(src, self.p("old_" + os.path.basename(src))); raise Wait(f"使用者に伝える：{e}。新しい曲を {src} に置いて go")
                 jsave([a, b], self.p("song_times.json"))
@@ -587,6 +592,10 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             else:
                 why = ["1行目の場面が無い"]
             if not why:
+                why = [f"{k}行目の「しくみ」に move が無い。歌詞の言う事が、目の前でどう起きるかを書く（例：上の層が、端から少しずつはがれていく）" for k in on if got[k].get("cut") == prompts.WORKS and len(str(got[k].get("move") or "")) < 6]
+            if not why:
+                why = self.see_scenes(f, c)
+            if not why:
                 jsave(c, self.p("script.json")); self.s["script"] = self.s["lyric"] = sha(self.p("script.json")); return
         n_ = figs.get(self.d)
         raise Wait(self.give("scenes", ("だめな所:\n" + "\n".join(why) + "\n" if why else "") + f"""歌の場面を決めて、{f} に置く。歌詞は変えない。
@@ -597,7 +606,24 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
 """ + (f"""説明の絵は、記事の図（figs.jpg、{n_}枚）に合う物があれば使う：{{"type":"show","fig":1,"part":"図のどこの何が、どうなっているか","at":[左,上,右,下],"move":"どう動くか"}}。at は赤い目盛りの %。字、記号、人は囲まない。無ければ cut：
 """ if n_ else """説明の絵：{"type":"show","cut":"絵の型"}。同じ型は1回だけ：
 """) + "\n".join(f"・{w} → {k}" for k, (w, _, _) in prompts.CUTS.items()) + """
-「人の場面」は place と do（目に見える動き）、「しくみ」は do（見える形を12字より長く）も書く。VISISの商品は、商品の話の行だけ {"type":"product","photo":"No.1"}。""", [self.p("figs.jpg")] if n_ else []))
+「人の場面」は place と do（目に見える動き）、「しくみ」は do（見える形を12字より長く）と move（それが、目の前でどう起きるか）も書く。
+**どの行も、その行の言う物が、言う事になっている所を見せる**。絵を描く前に、別の担当が1行ずつ見る。" + review.SHOWN + "1つの場面に2行入る時は、両方が見える1枚にするか、場面を分ける。VISISの商品は、商品の話の行だけ {"type":"product","photo":"No.1"}。""", [self.p("figs.jpg")] if n_ else []))
+
+    def see_scenes(self, f, c):
+        """歌の場面を、絵を描く前に、別の担当が歌詞と1行ずつ見比べる。絵ができてからだと、同じ指示で描き直すだけで直らない（1月1日）"""
+        bad = review.read_scenes(f, c["lines"], self.d, self.s["maker"])
+        if bad and bad[0].startswith("まだ"):
+            box = [figs.mark(self.d, c["lines"])] if any((x.get("scene") or {}).get("fig") for x in c["lines"]) else []
+            review.ask_scenes(f, c["lines"], self.d)
+            raise Wait(self.give("review_scenes", f"{self.p('ask_scenes.json')} を読み、書いてある通りに見て、{self.p('review_scenes.json')} に答えを置く。直さない。場面を決めた担当がしてはいけない。", [self.p("ask_scenes.json"), *box], see=True))
+        if bad:
+            h, seen = sha(f), self.s.setdefault("scbad", [])
+            if h not in seen:
+                seen.append(h)
+            if len(seen) > 3:
+                self.s["stop"] = "歌の場面が、3回直しても歌詞と合わない\n" + "\n".join(bad)
+                print("止めました。使用者に聞く:\n" + self.s["stop"]); raise Wait(self.s["stop"])
+        return bad
 
     def st_テロップ(self):
         try:
@@ -763,7 +789,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         qr = [{"label": "無料の肌診断", "url": self.url("https://visis.jp/pages/member-registration")},
               {"label": GO[self.where()][2], "url": self.url(art)}]
         jsave([q["url"] for q in qr], self.p("qr.json"))
-        bgm = next(iter(glob.glob(self.p("bgm.*"))), None) if self.k == "talk" or st.get("bgm") not in (None, "なし") else None
+        bgm = (self.p("tail.wav") if os.path.exists(self.p("tail.wav")) else None) if self.k == "song" else next(iter(glob.glob(self.p("bgm.*"))), None) if self.k == "talk" or st.get("bgm") not in (None, "なし") else None
         join.join(jload(self.p("scenes.json")), self.files("clips"), self.p("voice.wav"), jload(self.p("subs.json")), {"word": st["card_word"], "qr": qr, "go": GO[self.where()][1]},
                   {"text": st["color_text"], "now": st["color_now"]}, self.p("final.mp4"), bgm, self.s.get("soft") or (), self.k == "song")
 
@@ -870,7 +896,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         c = jload(self.p("script.json")); c["lines"] = [{k: v for k, v in x.items() if k not in ("scene", "same")} for x in c["lines"]]; jsave(c, self.p("script.json"))
         self.s["script"] = self.s["lyric"] = sha(self.p("script.json")); self.s["fix"] = {}
         self.s["used0"] = self.used()                            # 新しい頼みなので、動く絵の6本は数え直す
-        for k in ("soft", "stop", "again"):
+        for k in ("soft", "stop", "again", "scbad"):
             self.s.pop(k, None)
         self.s["at"] = STAGES.index("テロップ")
         return self.go()
@@ -887,7 +913,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             c = jload(self.p("script.json")); c["lines"] = [{k: v for k, v in x.items() if k not in ("scene", "same")} for x in c["lines"]]; jsave(c, self.p("script.json"))
             self.s["script"] = self.s["lyric"] = sha(self.p("script.json"))
         self.s["ok"] = {k: v for k, v in self.s["ok"].items() if k in ("台本", "声")}; self.s["fix"] = {}
-        for k in ("soft", "stop", "again"):
+        for k in ("soft", "stop", "again", "scbad"):
             self.s.pop(k, None)
         self.s["at"] = STAGES.index("テロップ")
         return self.go()
@@ -945,7 +971,7 @@ def start(a):
         c = articles(kind, a[1] if len(a) > 1 else None)
     except OSError:
         c = []
-    suno = "先に伝える：「歌は、歌詞ができたら、あなたが Suno で曲を作ります。PRに使うので、有料の契約が要ります。無ければ、ブログか肌図鑑にしましょう」\n" if kind == "song" else ""
+    suno = f"先に伝える：「歌は、歌詞ができたら、あなたが Suno で曲を作ります。PRに使うので、有料の契約が要ります。無ければ、ブログか肌図鑑にしましょう」\nラップなど、曲の感じを言われたら、先に覚える: {st} style '言われた感じ' song\n" if kind == "song" else ""
     print(f"[使用者に聞く]\n{suno}" + ("「どの話にしますか？番号で答えてください」\n" + "\n".join(f"{i}. {n}\n   {u}" for i, (n, u) in enumerate(c, 1)) + f"\n別の話がいいと言われたら、その言葉を入れてもう一度: {me} {settings.KINDS[kind]} 言葉" if c else "「作りたい記事のページの住所（URL）を貼ってください」") + f"\n決まったら: {me} {settings.KINDS[kind]} 記事のURL")
     return 0
 

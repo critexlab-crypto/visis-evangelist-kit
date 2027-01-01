@@ -36,7 +36,32 @@ def song_times(path, script, off=1.0):
     return a, b
 
 
-def song_cut(src, script, out, times=song_times):
+def sings(path):
+    """歌っている声があるか"""
+    import v6_heard as h
+    from faster_whisper import WhisperModel
+    from common import RULES
+    segs, _ = WhisperModel(RULES["asr_model"], device="cpu", compute_type="int8").transcribe(path, language="ja", vad_filter=True, condition_on_previous_text=False)
+    return len(h.kana("".join(s.text for s in segs if s.no_speech_prob < .6))) > 3
+
+
+def song_tail(src, e, out, heard=None):
+    """終わりの画面の4秒に流す、曲の続き。急に音が消えないように。歌がまた始まる所は使わず、曲の最後の所にする。どちらもだめなら作らない"""
+    import subprocess
+    import join
+    n = join.dur(src)
+    for s in (e - 1, n - 5):
+        if s < e - 1.01 or n - s < 2.5:
+            continue
+        m = min(5, n - s)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-af", f"atrim={s:.3f}:{s + m:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=1,afade=t=out:st={m - 2:.3f}:d=2", "-ar", "48000", out], check=True)
+        if not (heard or sings)(out):
+            return out
+        os.remove(out)
+    return None
+
+
+def song_cut(src, script, out, tail=None, times=song_times, heard=None):
     """曲の前と後ろの、歌っていない所を切る（歌い出しを最初の3秒に入れる）。残った所の1字ずつの時刻を返す"""
     import subprocess
     from common import RULES
@@ -45,6 +70,8 @@ def song_cut(src, script, out, times=song_times):
     if e - s > RULES["song"]["max_sec"]:
         raise ValueError(f"歌が長い（{e - s:.0f}秒。{RULES['song']['max_sec']}秒まで）。短く歌っている曲を選ぶか、歌詞の行を減らして作り直す")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-af", f"atrim={s:.3f}:{e:.3f},asetpts=PTS-STARTPTS,afade=t=in:d=0.1,afade=t=out:st={e - s - 1:.3f}:d=1", "-ar", "48000", out], check=True)
+    if tail:
+        song_tail(src, e, tail, heard)
     return [x - s for x in a], [x - s for x in b]
 
 

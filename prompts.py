@@ -17,6 +17,8 @@ BEAUTY = "VISISという化粧品ブランドの、美容の動画。"   # 人�
 LOOK = {"模型": ("本物の部屋と本物の人の写真。肌や体の中のしくみだけ、やさしい色の立体の模型", "やさしい色の立体の模型"),
         "リアル": ("本物をカメラで近くから撮った写真。肌はきめ、水はつや、細胞は透きとおった感じまで、本物らしい質感", "本物らしい質感の立体")}
 PEOPLE, WORKS = "人の場面", "しくみ"                                              # 型に無い話は、何でもこれで見せる。do に、誰かが暮らしの中でしている事を書く
+# 「しくみ」の書き方の見本。肌や化粧品の話にすると、そのまま写されて、何の話でも同じ絵になる（1月1日：「バリアは薄い」の絵が、見本の丸いカプセルになった）
+MIHON = "畑の土を縦に切った断面。上の薄い層だけが乾いてひび割れ、下の厚い層は水を含んで黒い"
 # 絵の型：説明の絵は、ここから選ぶ。名前: (どんな話の時, 絵の文, 動かす文)
 CUTS = {
     "手に取る": ("今日やる事、今夜、自分の物を見る", "洗面所の棚に並んだ容器の1本を、手が取ろうとしている。横から。", "手が容器を1本取って、手前に引き寄せる。"),
@@ -83,7 +85,7 @@ def order(kind, i, sc, st):
     still = BASE + LOW + WORLD + f"背景：{ROOM.get(room, room)}。どの場面も、この色と光にそろえる。" + spot + ("" if people or sc.get("cut") == WORKS else BEAUTY) + (show if people else SCENE[t].format(show=show, who=who)) + (f"撮り方：{SHOT[sc['shot']][1]}" if sc.get("shot") in SHOT and not cut and not fig else "") + thing + back + person + ("" if cut or fig else "場所：机の上。" if sc.get("shot") == "真上から" else place)
     still += f"絵の感じ：{whole}。人も物も背景も、どの場面も、この同じ感じにそろえる。血や、生々しい傷は描かない。"
     return {"no": i + 1, "type": t, "hard": t in HARD, "still": still,
-            "fig": int(fig) if fig else 0, "motion": (cut[2] if cut else sc["move"] + "形は変えない。" if fig else MOVE[t].format(who=who)) + STILL,
+            "fig": int(fig) if fig else 0, "motion": ((s_ + "。" if (s_ := str(sc.get("move") or "").strip("。")) else cut[2]) if cut else sc["move"] + "形は変えない。" if fig else MOVE[t].format(who=who)) + STILL,
             "sec": round(sc["end"] - sc["start"], 2)}
 
 
@@ -109,7 +111,9 @@ def look(kind, lines):
                 bad.append(f"{i}文目「{t}」: 前の人の場面と同じ場所「{s['place']}」。同じ絵が続いて見えるので、場所と体の動きを変える")
             been = s.get("place") if cut == PEOPLE else been
             if cut == WORKS and (len(s.get("do") or "") < 12 or re.search("文字|表(?![面皮情])|グラフ|画面|書いて|矢印|記号", s["do"])):
-                bad.append(f"{i}文目「{t}」: do に、見える形を12字より長く書く（例：丸いカプセルを半分に切った断面。小さな粒が2列に並んだ膜が1枚あり、中に水が入っている）")
+                bad.append(f"{i}文目「{t}」: do に、見える形を12字より長く書く（書き方の見本：{MIHON}）")
+            if cut == WORKS and any(w in (s.get("do") or "") for w in ("畑の土", "丸いカプセルを半分に切った")):
+                bad.append(f"{i}文目「{t}」: 書き方の見本を写している。この文の言っている物の形を書く")
             this = (cut, s.get("do")) if cut in (PEOPLE, WORKS) else cut
             if this in used:
                 bad.append(f"{i}文目「{t}」: 絵の型「{cut}」は、もう使った。同じ絵が何度も出るので変える。合う型が無ければ「{WORKS}」か「{PEOPLE}」")

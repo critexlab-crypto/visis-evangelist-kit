@@ -54,6 +54,7 @@ ASK = [
     ("time", True, "after", "{k}は、何時に出しますか？", None),
 ]
 VOICES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "voices.json"), encoding="utf-8"))["声"]
+FREE = {"style": True}                                          # 聞かない。言われた時だけ覚える（曲の感じ。「韻を踏んだラップ、渋い大人の女性の声」など）
 SKIP = {("song", "voice"), ("song", "bgm")}                      # 歌はSunoの曲だけ
 
 
@@ -112,8 +113,8 @@ def check(key, v):
         return "色は #FFE600 の形で書きます"
     if key == "card_word" and not 1 <= len(v) <= 10:
         return "一言は10字までです"
-    if key in ("look", "back") and not 1 <= len(v) <= 60:
-        return "絵の感じと背景は、60字までの言葉です"
+    if key in ("look", "back", "style") and not 1 <= len(v) <= 60:
+        return "絵の感じ、背景、曲の感じは、60字までの言葉です"
     if key == "voice" and str(v) not in ("auto", "おまかせ") and str(v) not in {str(x) for y in VOICES for x in (y["番号"], y["voice"])}:
         return "声は、見本の番号か、おまかせ（auto）で決めます"
     if key == "account" and any(k not in MEDIA or not n for k, n in places(v).items()):
@@ -128,7 +129,7 @@ def check(key, v):
 
 
 def put(key, v, kind=None):
-    per = {a[0]: a[1] for a in ASK}; kind = kind_of(kind) or kind
+    per = {**{a[0]: a[1] for a in ASK}, **FREE}; kind = kind_of(kind) or kind
     if key not in per:
         raise ValueError(f"知らない項目: {key}。使えるのは {'、'.join(per)}")
     if per[key] != bool(kind) and not (kind and key in EITHER) or (kind and kind not in KINDS):

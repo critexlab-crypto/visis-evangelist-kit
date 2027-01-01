@@ -35,7 +35,9 @@ def join(scenes, clips, voice, subs, card, colors, out, bgm=None, soft=(), song=
     """soft: ここの切り替わりだけ、0.3秒かけてなめらかに重ねる（つなぎ目のチカチカを消す）"""
     vl = dur(voice)
     a = f"[1:a]aresample=48000,apad=whole_dur={vl + card_mod.SEC}[v];"
-    if bgm:
+    if bgm and song:                                             # 曲の続きを、歌の最後の1秒に重ねて、終わりの画面まで流す
+        a += f"[2:a]aresample=48000,aformat=channel_layouts=stereo,adelay={round((vl - 1) * 1000)}:all=1[b];[v]aformat=channel_layouts=stereo[v2];[v2][b]amix=inputs=2:duration=first:normalize=0[m];"
+    elif bgm:
         a += f"[2:a]aresample=48000,volume=-20dB,afade=t=out:st={vl + 3}:d=1[b];[v][b]amix=inputs=2:duration=first:normalize=0[m];"
     if song:                                                     # 曲の中の強弱を変えない
         import f7_volume
@@ -44,7 +46,7 @@ def join(scenes, clips, voice, subs, card, colors, out, bgm=None, soft=(), song=
         lv = "loudnorm=I=-14:TP=-2:LRA=11"
     a += f"[{'m' if bgm else 'v'}]{lv},atrim=0:{vl + card_mod.SEC},aresample=48000[o]"
     e = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", voice]
-                         + (["-stream_loop", "-1", "-i", bgm] if bgm else []) + ["-filter_complex", a, "-map", "0:v", "-map", "[o]", "-c:v", "libx264", "-crf", "19",
+                         + ([*([] if song else ["-stream_loop", "-1"]), "-i", bgm] if bgm else []) + ["-filter_complex", a, "-map", "0:v", "-map", "[o]", "-c:v", "libx264", "-crf", "19",
                           "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", out], stdin=subprocess.PIPE)
     pr, tl, bd, n = np.asarray(mark()), Telop(subs, colors), Board(scenes, subs), 0
     hd, last, near = Head(scenes, colors), None, lambda t: any(abs(t - x) < .05 for x in soft)
