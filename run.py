@@ -912,21 +912,28 @@ def kata(x, key=""):
 
 
 # おまかせの時に出さない記事：お知らせ（話の中身が無い）と、お客さんの感想（広告の動画では言えない）
-NOTICE = "(完成|修正|更新|公開|開始|追加)しました|お知らせ|再編集|お客様|お客さま|お便り|キャンペーン"
+NOTICE = "(完成|修正|更新|公開|開始|追加)しました|お知らせ|再編集|お客様|お客さま|お便り|キャンペーン|モニター"
 
 
 def articles(kind, word=None):
     """まだこの種類で使っていない記事を3つ。みんなが同じ話にならないように、順番は毎回変える"""
     import html, random, urllib.request
     b = "visis-skin-book" if kind == "skinbook" else "visis-de-beauty"
-    a = []
+    a, keep = [], os.path.join(WORK, f"articles_{b}.json")
     for p in (1, 2, 3):                                          # 1ページに30本ずつ
-        q = urllib.request.Request(f"https://visis.jp/blogs/{b}.atom?page={p}", headers={"User-Agent": "Mozilla/5.0"})
-        t = urllib.request.urlopen(q, timeout=240).read().decode("utf-8", "replace")
+        for turn in range(3):                                    # 通信は時々失敗する。1回の失敗で、使用者に住所（URL）を貼らせない（1月2日）
+            try:
+                t = urllib.request.urlopen(urllib.request.Request(f"https://visis.jp/blogs/{b}.atom?page={p}", headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read().decode("utf-8", "replace"); break
+            except OSError:
+                t = ""; time.sleep(3 * turn)
         n = [(html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", n)).strip(), u) for e in re.findall(r"(?s)<entry>.*?</entry>", t) for n in re.findall(r"(?s)<title>(.*?)</title>", e)[:1] for u in re.findall(r'<link[^>]*href="([^"]+)"', e)[:1]]
         if not set(n) - set(a):
             break
         a += [x for x in n if x not in a]
+    if a:
+        jsave(a, keep)
+    elif os.path.exists(keep):                                   # つながらない時は、前に取れた一覧を使う
+        a = [tuple(x) for x in jload(keep)]
     done = {s["source"].split("?")[0] for s in map(jload, glob.glob(os.path.join(WORK, "*", "state.json"))) if s["kind"] == kind}
     a = [x for x in a if x[1] not in done]; hit = [x for x in a if word and word in x[0]]; a = [x for x in a if not re.search(NOTICE, x[0])]
     return random.sample(hit or a, min(3, len(hit or a)))
