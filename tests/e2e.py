@@ -11,6 +11,7 @@ import datetime as D
 ng = []
 def ok(name, c):
     print(("[OK] " if c else "[NG] ") + name); c or ng.append(name)
+_last = review.last; review.last = lambda f: (set(), set())       # 試験用の動画は同じ台本の写しなので、前の動画との見比べは、別に試す
 real = run.Job.tool
 def tool(self, f, *a):
     if f != "check_voice_subs.py":
@@ -283,6 +284,13 @@ c, q = sw([{"今の文": "だから、最初の方だけ見ます。", "新し�
 c, q = sw([{"今の文": "だから、最初の方だけ見ます。", "新しい文": "最初の方を見ます。"}], {"効き目": "だめ"}, "薬機法は、入れた後にもう一度見る", "薬機法と中身"); ok("前の答えでは通らない", c["lines"][2]["text"] == "最初の方を見ます。")
 c, q = sw([{"今の文": "台本に無い文", "新しい文": "あ"}], {"中身": "だめ"}, "入れる所が無い直しは入れない", "薬機法と中身"); ok("台本は変わらない", c["lines"][2]["text"] == L[2][0])
 c, q = sw([{"今の文": "だから、最初の方だけ見ます。", "新しい文": "これでシミが消えます。"}], {"中身": "だめ"}, "言い換えが使えない言葉なら入れない", "薬機法と中身"); ok("使えない言葉は台本に入らない", c["lines"][2]["text"] == L[2][0])
+c, q = sw([{"今の文": "だから、最初の方だけ見ます。", "新しい文": "これでシミが消えます。"}, {"今の文": "今夜、1本だけ見てください。", "新しい文": "今夜、化粧水を1本、裏返して見てください。"}], {"中身": "だめ"}, "使えない直しが1つあっても、ほかの直しは入れて進む", "声"); ok("良い直しだけが台本に入り、使えない方は元のまま", [y["text"] for y in c["lines"]][2:4] == [L[2][0], "今夜、化粧水を1本、裏返して見てください。"] and any("入らなかった直しがある" in y for y in q["note"]))
+_r = T + "/mae"; [os.makedirs(f"{_r}/{n}") for n in ("1_blog", "2_song", "3_blog", "4_blog")]
+for n, sc in (("1_blog", [dict(type="show", cut="塗る")]), ("2_song", [dict(type="show", cut="泡で洗う")]), ("3_blog", [dict(type="show", cut="手に取る"), dict(type="show", cut="しくみ", do="粒"), dict(type="narrator", shot="顔の寄り")])):
+    json.dump({"lines": [{"text": "あ", "scene": y} for y in sc]}, open(f"{_r}/{n}/script.json", "w")); open(f"{_r}/{n}/final.mp4", "w").write("x")
+ok("前の動画で使った場面が分かる（歌と、しくみは数えない）", _last(_r + "/4_blog") == ({"手に取る"}, {"顔の寄り"}) and _last(_r + "/1_blog") == (set(), set()))
+review.last = lambda f: _last(_r + "/4_blog"); _j = J(run.new("blog", "x")); _c = lambda cut, shot: " ".join(_j.pics({"lines": [{"text": "あ", "scene": dict(type="show", cut=cut, board=[])}, {"text": "い", "scene": dict(type="narrator", shot=shot, show="うなずく")}]}))
+ok("前の動画と同じ場面は止まり、違う場面は通る", "前の動画と同じ" in _c("手に取る", "人の引き") and "前の動画と同じ" in _c("塗る", "顔の寄り") and "前の動画と同じ" not in _c("塗る", "人の引き")); review.last = lambda f: (set(), set())
 for kd, u, want in [("blog", "https://visis.jp/blogs/visis-de-beauty/x", "blog"), ("skinbook", "https://visis.jp/pages/skin-book-53", "skinbook"), ("skinbook", "https://visis.jp/blogs/visis-skin-book/ch7", "skinbook"), ("talk", "https://visis.jp/blogs/visis-skin-book/ch7", "skinbook"), ("talk", "https://visis.jp/blogs/visis-de-beauty/x", "blog"), ("talk", "https://visis.jp/", "home"), ("song", "https://visis.jp/pages/visis-natural-skin-revitalization-method", "home")]:
     ok(f"終わりの案内 {kd} {u[16:40]} → {want}", J(run.new(kd, u)).where() == want)
 c = json.load(open(d + "/script.json")); ok("終わりに声で案内する", c["lines"][-1]["text"] == run.GO["blog"][0] and [x["text"] for x in c["lines"]].count(run.GO["blog"][0]) == 1)
