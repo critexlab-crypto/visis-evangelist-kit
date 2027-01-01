@@ -198,7 +198,7 @@ class Job:
             try:
                 import html, urllib.request
                 q = urllib.request.Request(self.s["source"], headers={"User-Agent": "Mozilla/5.0"})
-                h = urllib.request.urlopen(q, timeout=15).read().decode("utf-8", "replace")
+                h = urllib.request.urlopen(q, timeout=240).read().decode("utf-8", "replace")
                 m = re.search(r"(?s)<article.*?</article>", h) or re.search(r"(?s)<main.*?</main>", h)
                 h = re.sub(r"(?s)<(script|style|svg|nav|form).*?</\1>", "", m.group() if m else h); pics = figs.pick(h)
                 h = html.unescape(re.sub(r"[ \t]+", " ", re.sub(r"<[^>]+>", "", re.sub(r"(?i)<(br|/p|/h\d|/li|/tr|/td|/th|/div)[^>]*>", "\n", h))))
@@ -353,8 +353,11 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         if len(talk) > 3:
             bad.append(f"歌詞の終わりが、話し言葉ばかり（{len(talk)}行。3行まで）: " + " ／ ".join(talk))
         for t in L:                                              # 「守るが先だ」「守るで決まる」。動きの言葉を、そのまま物の名前のように使っている
-            k = list(split._t.tokenize(t))
-            bad += [f"ふつうの日本語でない縮め方: 「{t}」。「{a.surface}事{b.surface}」のように言うか、言い方を変える" for a, b, c_ in zip(k, k[1:], k[2:]) if a.part_of_speech.startswith("動詞") and a.infl_form == "基本形" and b.surface in ("が", "を", "で") and c_.part_of_speech.startswith(("名詞", "動詞", "形容詞"))]
+            k = list(split._t.tokenize(t)); w = [x for x in k if not x.part_of_speech.startswith("記号")]
+            for n, (a, b) in enumerate(zip(w, w[1:])):           # 「洗うが、乾く」は続きの「が」なので通す。後ろに動きの言葉が無い「守るが、大切」は止める
+                c_, on = w[n + 2:], f"{a.surface}{b.surface}、" in t
+                if a.part_of_speech.startswith("動詞") and a.infl_form == "基本形" and b.surface in ("が", "を", "で") and c_ and c_[0].part_of_speech.startswith(("名詞", "動詞", "形容詞", "副詞")) and not (b.surface == "が" and on and any(x.part_of_speech.startswith("動詞") for x in c_)):
+                    bad.append(f"ふつうの日本語でない縮め方: 「{t}」。「{a.surface}事{b.surface}」のように言うか、言い方を変える")
         words = {}
         for t in L:
             for w in set(re.findall("[一-龥]{2,}|[ァ-ヴー]{2,}|[A-Za-z]{3,}", t)):
