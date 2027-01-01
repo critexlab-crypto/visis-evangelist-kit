@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """9 声が台本どおりに話しているか。話す声は、聞こえた音をそのまま書き取る道具で比べる（字にする道具は、変な読みを正しい字に直して隠す。12月29日の実測：わざと間違えた16文のうち10文しか見えなかった）。言葉の表は作らない。"""
-import difflib, json, os, re
+import difflib, json, os, re, sys
 import numpy as np
 from common import RULES, norm
 
@@ -75,16 +75,22 @@ def sounds(x):
 SOFT = {**{c: c + "y" for c in "kgnhbpmr"}, "sh": "sh", "ch": "ch", "j": "j", "ts": "ch"}
 
 
+def plain(t):
+    """声に渡す文と同じ書き方。人の名前の読み（章＝あきら）は、正しい読みに数えない"""
+    sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); from split import names
+    return names(say(t))
+
+
 def want(t):
     import pyopenjtalk
-    return sounds(pyopenjtalk.g2p(say(t)).split())
+    return sounds(pyopenjtalk.g2p(plain(t)).split())
 
 
 def ways(t):
     """その文の、正しい読みの一覧。読みの辞書も間違える（「多い分」を「わけ」と読む）ので、辞書を2つ使い、読みが分かれた所は、どちらでもよい"""
     import pyopenjtalk
     from janome.tokenizer import Tokenizer
-    b = "".join(x.phonetic if x.phonetic != "*" else x.surface for x in Tokenizer().tokenize(say(t)))
+    b = "".join(x.phonetic if x.phonetic != "*" else x.surface for x in Tokenizer().tokenize(plain(t)))
     a, b = want(t), sounds(pyopenjtalk.g2p(b).split())
     ops = difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
     out = [[]]
