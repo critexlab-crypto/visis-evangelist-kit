@@ -49,7 +49,7 @@ WORK = os.environ.get("VISIS_WORK", os.path.join(HERE, "work"))
 FIX_MAX, CLIP_MAX, PICS, MAKE = 1, 8, 6, 3
 SONG_MAX = 10                                                    # 歌の1場面の長さ。8秒の動く絵を、少しゆっくりにして合わせる
 NOAI = ("product", "panel")                                      # プログラムが動かす場面。動く絵6本の数に入れない
-STAGES = ["設定", "フック", "台本", "台本のチェック", "薬機法と中身", "声", "テロップ", "チェック1", "絵の指示", "止まった絵", "チェック2", "動く絵", "つなぐ", "チェック3", "ためる"]
+STAGES = ["設定", "台本", "台本のチェック", "薬機法と中身", "声", "テロップ", "チェック1", "絵の指示", "止まった絵", "チェック2", "動く絵", "つなぐ", "チェック3", "ためる"]
 
 
 ME = "見る担当1人への頼み。自分1人で見る。\n"
@@ -114,6 +114,8 @@ class Job:
         self.sp = os.path.join(d, "state.json")
         self.s = jload(self.sp)
         self.k = self.s["kind"]
+        if "v2" not in self.s:          # 1月2日に「フック」の段を無くした。前に始めた動画は、段の番号を1つずらす
+            self.s["at"] = max(0, self.s["at"] - 1); self.s["v2"] = True
 
     def p(self, *a):
         return os.path.join(self.d, *a)
@@ -182,11 +184,6 @@ class Job:
             raise Wait("[使用者に聞く]\n" + "\n".join(x["ask"] for x in m) + "\n（答えは settings.py set で入れる）")
         if self.k not in settings.load()["kinds"]:
             raise Wait("この種類の設定が無い。settings.py で種類を足す")
-
-    def st_フック(self):
-        if not os.path.exists(self.p("hook-line.txt")):          # 前もって調べた形があればそれを、無ければ順番に選ぶ（担当は要らない）
-            form = [f"{k}：{v}" for k, v in hook.KIND.items()]
-            open(self.p("hook-line.txt"), "w", encoding="utf-8").write("\n".join(form))
 
     def article(self):
         """元の記事の本文を article.txt に置く。台本の1文ずつを、これと見比べる"""
@@ -375,7 +372,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 bad.append(f"元の記事に無い文が from にある: 「{x['text']}」 ← 「{f[:40]}」")
         bad += [f"key が無い（その文の要点。12字まで）: 「{x['text']}」" for x in L if x.get("same") and not x.get("key") and self.k != "song" and not x.get("swap")]
         bad += [f"絵の型（cut）が無い: 「{x['text']}」。記事の図（fig、part、at、move）か、{'、'.join(prompts.CUTS)} から選ぶ" for x in L if (x.get("scene") or {}).get("type") == "show" and not x["scene"].get("cut") and not x["scene"].get("fig")]
-        hw, seen = jload(os.path.join(HERE, "data", "facts.json"))["むずかしい言葉"]["言葉"], {}
+        hw, seen = jload(os.path.join(HERE, "data", "facts.json"))["むずかしい言葉"], {}
         for i, x in enumerate(L):
             for w in hw:
                 if w in x["text"] and not any(w in v for v in seen):
@@ -973,7 +970,7 @@ def new(kind, src, maker="進める役"):
     while os.path.exists(d):                                     # まとめて作る時に、名前がぶつからないようにする
         n += 1; d = f"{base}_{n}"
     os.makedirs(d)
-    jsave({"kind": kind, "source": src, "maker": maker, "at": 0, "ok": {}, "fix": {}}, os.path.join(d, "state.json"))
+    jsave({"kind": kind, "source": src, "maker": maker, "at": 0, "ok": {}, "fix": {}, "v2": True}, os.path.join(d, "state.json"))
     return d
 
 
@@ -983,7 +980,7 @@ if __name__ == "__main__":
     if not a or a[0] == "start":
         sys.exit(start(a[1:]))
     if a[0] == "new":
-        d = new(a[1], a[2], opt("--maker", "進める役")); print(d + ""); sys.exit(Job(d).go())
+        d = new(a[1], a[2], opt("--maker", "進める役")); print(d); sys.exit(Job(d).go())
     if a[0] == "go" and os.environ.get("VISIS_FIXED"):           # 違う物で合格したかもしれないので、1つ前のチェックからやり直す
         j = Job(a[1]); j.s["at"] = max([i for i, n in enumerate(STAGES) if "チェック" in n and i <= j.s["at"]] or [0]); jsave(j.s, j.sp)
     if a[0] == "mite":

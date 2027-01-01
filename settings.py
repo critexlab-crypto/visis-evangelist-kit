@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""設定：使用者に1つずつ聞いて覚える。動画の事は作る前、投稿の事は動画がたまった後。
+"""設定：聞くのは、紹介コード、出る人、背景だけ。動画の事は作る前、投稿の事は動画がたまった後。
 python settings.py next            次に聞く事を1つ出す
 python settings.py face 種類 絵の場所  いつも出る人を、この絵の人にする
 python settings.py set 項目 値 [種類]  覚える（例: set ref ABC123 ／ set voice auto blog）。ref=ABC123 や blog.voice=auto の形でもよい
 """
-import json, os, re, shutil, sys, time
+import json, os, re, sys, time
 
 # 道具の部品は、専用の場所（VENV）に入れる。機械に元からある部品とぶつからず、一式を新しくしても入れ直さない
 VENV = os.environ.get("VISIS_VENV", os.path.join(os.path.expanduser("~"), ".cache", "visis-venv"))
