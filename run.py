@@ -219,7 +219,8 @@ class Job:
         if not n and none not in self.s.setdefault("note", []):
             self.s["note"].append(none)
         if not os.path.exists(self.p("script.json")):
-            raise Wait(self.give("script", ("" if n else none + "\n") + f"""記事 article.txt を読み、台本を書いて {self.p("script.json")} に置く。
+            cut, shot = review.last(self.d)
+            raise Wait(self.give("script", ("" if n else none + "\n") + (f"**前の動画と同じ場面にしない**：絵の型の「{'、'.join(sorted(cut))}」は使わない。" if cut else "") + (f"語り部の shot は「{'、'.join(sorted(prompts.FACE['narrator'] - shot))}」にする。" if len(shot) == 1 else "") + f"""ほかの動画のフォルダの台本は開かない（同じ動画になる）。記事 article.txt を読み、台本を書いて {self.p("script.json")} に置く。
 書く前に、goal（見た人が、今日から何をできるようになるか。1文）と example（それを見せる実物の例。1つ）を決める。どの文も、goal に要る物だけにする。
 形: {{"goal":"...","example":"...","hooks":[{{"型":"逆","text":"20字まで","head":["8字まで","8字まで"],"from":"article.txt の文を写す"}} を違う型で3つ],"lines":[{{"text":"話す文","from":"article.txt の文を1字も変えずに写す","scene":{{"type":"narrator","shot":"顔の寄り","show":"しぐさ"}} か {{"type":"show","cut":"絵の型","board":[]}} か {{"type":"product","photo":"No.1"}}}}], "title":"PR ...", "caption":"...", "evidence":[]}}
 場面の type: """ + "、".join(sorted(prompts.KIND[self.k])) + """。
@@ -332,7 +333,10 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
 
     def pics(self, c):
         """場面分けの決まり"""
-        return figs.check(c["lines"], figs.count(self.d), c.get("photo_only")) + prompts.look(self.k, c["lines"]) + v11_glyph.check([t for x in c["lines"] for t in (x.get("scene") or {}).get("board") or []]) + ([] if "scene" in c["lines"][0] else ["最初の文に場面が無い"])
+        cut, shot = review.last(self.d) if self.k != "song" else (set(), set()); sc = [x.get("scene") or {} for x in c["lines"]]
+        again = [f"前の動画と同じ絵の型: 「{x['cut']}」。ほかの型か、記事の図にする" for x in sc if x.get("cut") in cut]
+        again += [f"語り部の写し方が前の動画と同じ（{x['shot']}）。「{'、'.join(sorted(prompts.FACE['narrator'] - shot))}」にする" for x in sc if x.get("type") == "narrator" and len(shot) == 1 and x.get("shot") in shot]
+        return again + figs.check(c["lines"], figs.count(self.d), c.get("photo_only")) + prompts.look(self.k, c["lines"]) + v11_glyph.check([t for x in c["lines"] for t in (x.get("scene") or {}).get("board") or []]) + ([] if "scene" in c["lines"][0] else ["最初の文に場面が無い"])
 
     def lyric(self, L, story=()):
         """歌詞の形：長さがそろい、韻を踏み、同じ言葉ばかりでなく、話し言葉でない"""
@@ -427,22 +431,39 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             hard, n = any(b.startswith(tuple(x + ":" for x in review.ITEMS["yakki"][:4])) for b in bad), self.s.get("swap", 0)
             old = open(f, encoding="utf-8").read()
             why = ""
-            for how in ((True, True), (False, True), (True, False)) if n < 2 else ():   # 文と絵の両方、だめなら片方だけ。絵の入れ替えは、この1回だけ
-                if n and how[1]:
-                    continue
-                if not review.swap(f, self.p("review_yakki.json"), *how) or open(f, encoding="utf-8").read() == old:
-                    continue
+
+            def put(text, pics):
+                """入れて、検査に通れば None。だめなら元に戻して、わけを返す"""
+                open(f, "w", encoding="utf-8").write(old)
+                if not review.swap(f, self.p("review_yakki.json"), text, pics) or open(f, encoding="utf-8").read() == old:
+                    open(f, "w", encoding="utf-8").write(old); return "入れる所が無い"
                 try:
                     Job.st_台本のチェック(self, True)
                 except Bad as e:
-                    open(f, "w", encoding="utf-8").write(old); why = str(e); continue
+                    open(f, "w", encoding="utf-8").write(old); return str(e)
+
+            def best():
+                """全部。だめなら、通る直しだけを1つずつ足していく（1つの直しのせいで、良い直しまで捨てない）。絵の入れ替えは1回だけ"""
+                nonlocal why
+                for pics in ((False,) if n else (True, False)):
+                    why = put(True, pics)
+                    if not why:
+                        return [True, pics]
+                    keep = []
+                    for i in range(len(jload(self.p("review_yakki.json")).get("直し") or [])):
+                        e = put(keep + [i], pics); why = e or why
+                        keep += [] if e else [i]
+                    if (keep or pics) and not put(keep, pics):
+                        return [keep, pics]
+            how = best() if n < 2 else None
+            if how:
                 self.s["swap"], self.s["script"] = n + 1, sha(f)
-                self.s.setdefault("note", []).append("台本: 見る担当の言い換えを入れた: " + " / ".join(bad))
+                self.s.setdefault("note", []).append("台本: 見る担当の言い換えを入れた: " + " / ".join(bad) + (f"（入らなかった直しがある: {why}）" if why else ""))
                 print("[自動の直し] 見る担当の言い換えを、台本に入れた")
                 if not hard:
                     self.pick(f)
                     return self.keep("台本", ["script.json"])
-            if why:                                              # 3通りとも合わなかった時だけ出す。途中で「不合格」と出すと、合格しているのに止まる（12月31日）
+            if why and not how:                                  # 1つも合わなかった時だけ出す。途中で「不合格」と出すと、合格しているのに止まる（12月31日）
                 self.s.setdefault("note", []).append("台本: 見る担当の言い換えが、そのままでは入らなかった: " + why)
             if only:                                             # 絵だけの違いでは止めない。入れ替えの案が使えなければ、元の絵のまま進む
                 self.s.setdefault("note", []).append("台本: " + " / ".join(bad)); self.pick(f)
