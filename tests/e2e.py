@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """最初から最後まで通す試験。声と絵は試験用。声の聞き取り（8と9）だけは、時刻合わせの道具が要るので、ここでは見ない。"""
-import json, os, shutil, subprocess, sys, tempfile, time
+import json, os, re, shutil, subprocess, sys, tempfile, time
 import numpy as np
 from PIL import Image
 K = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -20,7 +20,7 @@ run.Job.tool = tool
 align.build.__defaults__ = (lambda v, t: json.load(open(os.path.dirname(v) + "/times.json")),)
 class Jx(run.Job):
     def article(self):
-        open(self.p("article.txt"), "w").write("元の記事の文です。成分は多い順に書きます。")
+        open(self.p("article.txt"), "w").write("元の記事の文です。成分は多い順に書きます。" + "".join(f"歌の文その{i}です。" for i in range(12)))
 def J(d): return Jx(d)
 def st(d): return json.load(open(d + "/state.json"))
 def name(d): return run.STAGES[st(d)["at"]] if st(d)["at"] < len(run.STAGES) else "終わり"
@@ -28,7 +28,9 @@ def answer(d, kind, **ch):
     q = json.load(open(f"{d}/ask_{kind}.json")); r = {i: "合格" for i in q["項目"]}; r.update(ch.get("r", {}))
     each = {n: {"絵だけ見ると": "手が動く所", "文の意味": "同じ", "同じ": "いいえ" if n in ch.get("no", {}) else "はい"} for n in q["答え方"].get("場面ごと", {})}
     row = {n: {"聞くと": "成分表の事", "別の話の行": "粉の行" if n in ch.get("cut", ()) else "無い", "弱い行": "2行目"} for n in q["答え方"].get("4行ずつ", {})}
-    json.dump({"印": q["印"], "見た担当": ch.get("who", "確かめる担当"), "4行ずつ": row, "一番良い案": ch.get("best", "2"), "書き直しの向き": "裏を見る話だけにする", "結果": r, "場面ごと": each, "場面の直し": ch.get("no", {}), "わけ": "", "要約": {"A": "成分表の話", "B": "成分表の見方"}}, open(f"{d}/review_{kind}.json", "w"), ensure_ascii=False)
+    sl = "／".join(re.match("「(.*?)」", v["聞くと"])[1] for n, v in q["答え方"].get("4行ずつ", {}).items() if n.startswith("案" + ch.get("best", "2") + "の")).split("／")
+    one = {str(i): {"行": x, "記事の文": "元の記事の文です。", "記事の意味": "a", "行の意味": "b", "同じ": "はい", "日本語": "ふつう", **ch.get("one", {}).get(i, {})} for i, x in enumerate(sl, 1)}
+    json.dump({"印": q["印"], "1行ずつ": one, "記事の一番言いたい事": {"先に": "a", "記事の文": ch.get("top", "成分は多い順に書きます。")}, "歌の言いたい事": {"1文で": "成分表", "記事と同じ": ch.get("same", "はい")}, "見た担当": ch.get("who", "確かめる担当"), "4行ずつ": row, "一番良い案": ch.get("best", "2"), "書き直しの向き": "裏を見る話だけにする", "結果": r, "場面ごと": each, "場面の直し": ch.get("no", {}), "わけ": "", "要約": {"A": "成分表の話", "B": "成分表の見方"}}, open(f"{d}/review_{kind}.json", "w"), ensure_ascii=False)
 HK = lambda t: [{"型": "やりがち", "text": t, "head": ["成分表は", "見ないと損"], "from": "元の記事の文です。"}, {"型": "逆", "text": "成分表は、飾りじゃありません。", "head": ["成分表は", "飾りじゃない"], "from": "元の記事の文です。"}, {"型": "一番", "text": "成分表で一番多いのは、水なんです。", "head": ["一番多い", "のは水"], "from": "元の記事の文です。"}]
 L = [("化粧品の裏の成分表、見てませんか？", dict(type="show", cut="手に取る")), ("実は、多い順に並んでいるんです。", dict(type="show", cut="しくみ", do="丸い粒が、2列に並んだ膜の断面。間に水がある", board=["前の方＝多い", "後ろ＝少ない"])),
      ("だから、最初の方だけ見ます。", dict(type="narrator", place="明るい部屋", shot="顔の寄り")), ("今夜、1本だけ見てください。", dict(type="show", cut="塗る"))]
@@ -348,7 +350,7 @@ SL = ["成分表は、飾りじゃない", "多い順だと、誰も知らない
 SC = {"1": dict(type="show", cut="手に取る"), "3": dict(type="sing", shot="人の引き", show="夜の部屋で歌う"), "5": dict(type="show", cut="塗る"), "7": dict(type="sing", shot="顔の寄り", show="朝の庭で歌う"), "9": dict(type="show", cut="水で流す"), "11": dict(type="show", cut="泡で洗う")}
 sg = run.new("song", S); J(sg).go(); _t0 = open(sg + "/task_script.txt").read(); ok("悪く言う時の言い方は、話す動画と歌で同じ1文", run.WARUI in _t0 and run.WARUI in open(d + "/task_script.txt").read()); ok("歌の台本の頼みは、歌詞だけで、図も絵も頼まない", "書くのは歌詞だけ" in _t0 and "友だちに話すように" not in _t0 and "figs.jpg" not in _t0)
 SL2 = ["成分表の字は、小さくて見ない", "箱の表だけ、眺めて買いたい", "裏に書いてる、名前は固い", "読まずに塗れば、中身は見えない", "並びの順番が、量を教える", "多い物から、前に見える", "後ろの方ほど、わずかに添える", "知ってる人だけ、違いを数える", "順番ひとつで、答えが分かる", "名前を追うより、量で分かる", "箱を裏返せば、すぐに見つかる", "選ぶ目が育ち、毎日が変わる"]
-def songscript(ls, *more): script(sg, [(x, None) for x in ls], title="PR 成分表の歌"); c = json.load(open(sg + "/script.json")); [c.pop(k, 0) for k in ("hooks", "head", "lines")]; c["drafts"] = [{"story": ["a", "b", "c"], "lines": [{"text": x, "from": "元の記事の文です。"} for x in q]} for q in (ls, *more)]; json.dump(c, open(sg + "/script.json", "w"), ensure_ascii=False)
+def songscript(ls, *more): script(sg, [(x, None) for x in ls], title="PR 成分表の歌"); c = json.load(open(sg + "/script.json")); [c.pop(k, 0) for k in ("hooks", "head", "lines")]; c["drafts"] = [{"story": ["a", "b", "c"], "lines": [{"text": x, "from": f"歌の文その{i}です。"} for i, x in enumerate(q)]} for q in (ls, *more)]; json.dump(c, open(sg + "/script.json", "w"), ensure_ascii=False)
 _ly = lambda ls: "\n".join(run.Job.lyric(None, ls)); ok("良い歌詞は通る " + _ly(SL), not _ly(SL))
 ok("OKをもらった歌の韻は通る", not [b for q in (["答えたい", "入ってないかい", "足りない", "ちゃんと見なさい"], ["バリアが泣く", "ダメージが付く", "汚れはほどく", "力が効く"], ["悪夢が再来", "信じた時代", "危険のサイン", "もうバイバイ"]) for b in run.Job.lyric(None, q) if "そろって" in b])
 _p = "再生クリームは、再生じゃない|名前が先でも、中身は足りない|話題の成分も、肌に入らない|成分表見れば、中身が分かる|界面活性剤が、ラメラを溶かす|伸びを出すほど、バリアを溶かす|便利さ求めて、肌の壁を溶かす|直すつもりが、乾きが増える|壊さないことが、近道になる|粉の化粧は、肌に留まる|名前で選ばず、中身で決める|成分表を見て、肌を守る".split("|"); _b = _ly(_p); ok("サビで急に出た別の話と、同じ言葉の繰り返しは止まる", "「化粧」の話" in _b and "「化粧」の話" in "\n".join(J(sg).lyric(_p, ["名前", "成分が壊す", "粉の化粧は留まる"])) and "「溶かす」で終わる行が3行" in _b and _b.count("\n") == 1)
@@ -359,6 +361,13 @@ songscript(["裏を見る前に、買ってはいけない", *SL[1:]], SL2); ok(
 json.dump({"印": _q["印"], "見た担当": "歌を見る担当", "結果": {i: "合格" for i in _q["項目"]}, "要約": {"A": "a", "B": "b"}}, open(sg + "/review_yakki.json", "w"), ensure_ascii=False); ok("歌詞を4行ずつ答えていなければ、見た事にしない", len(_q["答え方"]["4行ずつ"]) == 6 and "「b」" in _q["答え方"]["4行ずつ"]["案2の2"]["別の話の行"] and "直し" not in _q["答え方"] and review.read("yakki", [sg + "/script.json"], sg, "進める役")[0].startswith("まだ見ていない（4行"))
 answer(sg, "yakki", who="歌を見る担当", best="9"); ok("選んだ案の番号が無ければ、見た事にしない", "番号が無い" in review.read("yakki", [sg + "/script.json"], sg, "進める役")[0])
 _z = sg + "_w"; shutil.copytree(sg, _z); answer(_z, "yakki", who="歌を見る担当", cut=("案1の2",)); ok("選ばなかった案の、別の話の行では止まらない", not review.read("yakki", [_z + "/script.json"], _z, "進める役"))
+_rd = lambda **k: (answer(_z, "yakki", who="歌を見る担当", **k), " ".join(review.read("yakki", [_z + "/script.json"], _z, "進める役")))[1]
+ok("歌詞が記事と合っていれば通る", not _rd())
+for nm, k, w in [("1行でも記事と意味が違う（ダメージ → 傷が増える）", dict(one={6: {"同じ": "いいえ", "行の意味": "傷の数が増える"}}), "傷の数が増える"), ("ふつうの日本語でない行", dict(one={1: {"日本語": "おかしい"}}), "ふつうの日本語でない"), ("歌の言いたい事が、記事と違う", dict(same="いいえ"), "歌は「成分表」"), ("記事に無い文を、写したと書いた", dict(one={3: {"記事の文": "記事のどこにも無い文です"}}), "まだ見ていない（1行ずつの 3"), ("1行ずつの答えが抜けた", dict(one={12: {"同じ": ""}}), "まだ見ていない（1行ずつの 12"), ("記事の一番言いたい事を、作文した", dict(top="記事のどこにも無い文です"), "まだ見ていない（記事の一番"), ("違う行を写した", dict(one={2: {"行": "別の行"}}), "まだ見ていない（1行ずつの 2")]:
+    ok(f"歌詞と記事の見比べ：{nm} → 止まる", w in _rd(**k))
+_ky = "良い成分より、守るが先だ|朝の手の甲、見比べてみる|片方に塗り、片方と比べる|違いは自分の、目で確かめる|バリア機能は、表面にある|壊れてしまえば、傷が増える|良い成分でも、傷にもなる|足すのは後で、順番がある|朝の光の下で、並べて見る|片方だけ塗り、違いを見る|足すより先に、守ると決める|守るが答えと、肌で分かる".split("|")
+_b = _ly(_ky); ok("1月1日の歌詞は、「守るが先だ」「守るが答え」で止まる", "「守る事が」" in _b and _b.count("縮め方") == 2 and not any("縮め方" in _ly([y] * 12) for y in ("塗るのが、近道になる", "洗うが、乾いてしまう", "守る事が、答えになる", "足すより先に、守ると決める")))
+songscript(SL2, SL); _o = json.load(open(sg + "/script.json")); [y.update({"from": "元の記事の文です。"}) for y in _o["drafts"][0]["lines"][:3]]; json.dump(_o, open(sg + "/script.json", "w"), ensure_ascii=False); _bk = J(sg); ok("同じ記事の文から3行書くと止まる", _bk.mite() == 1 and "同じ記事の文から3行" in open(sg + "/why.txt").read()); songscript(SL2, SL[:6], SL); J(sg).go()
 answer(_z, "yakki", who="歌を見る担当", cut=("案2の2",)); J(_z).go(); _t = open(_z + "/task_naosu.txt").read(); ok("選んだ案に別の話があれば、3案を新しく書く", name(_z) == "薬機法と中身" and "3案を新しく書く" in _t and "粉の行" in _t); shutil.rmtree(_z)
 ok("投稿文の、薬の言い方は止まる", all(__import__("v7_words").check([t]) for t in ("バリア機能の回復", "ターンオーバーの正常化")))
 answer(sg, "yakki", who="歌を見る担当"); J(sg).go()
