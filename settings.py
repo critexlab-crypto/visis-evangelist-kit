@@ -40,20 +40,21 @@ def kind_of(word):
 ASK = [
     ("ref", False, "before", "あなたの紹介コードを教えてください。QRとURLに入ります。", None),
     ("kinds", False, "before", "どの動画を作りますか？ブログ、肌図鑑、歌、受け答え型から選べます。初めてなら、ブログか肌図鑑がおすすめです。歌は、曲を作る Suno というサービスの有料の契約が要ります（無料で作った曲は、PRには使えません）。受け答え型は2話、3話先まで考えるので難しいです。", None),
-    ("character", True, "before", "{k}の動画に出る人は、女性ですか？男性ですか？見た目も教えてください。おまかせなら、案を3つ出します。", "ask3"),
+    ("character", True, "before", "{k}の動画に出る人は、どんな人ですか？女性か男性か、年、髪、服など（例：40代の女性、短い黒い髪、紺のシャツ）。おまかせでもいいです。", "40代の日本人の女性、肩までの黒い髪、白いシャツ"),
     ("voice", True, "before", "{k}の声を選んでください。見本を聞いて、番号で答えてください。おまかせなら、おすすめの声にします。（AIへ：先に voice.py mihon 女性 か voice.py mihon 男性 で見本を作り、聞けるように渡す。番号と感じの一覧も見せる）", "auto"),
     ("bgm", True, "before", "{k}に、うしろの音楽を入れますか？", "なし"),
     ("color_text", False, "before", "テロップの字の色は？おまかせなら白です。", "#FFFFFF"),
     ("color_now", False, "before", "話している所の字の色は？おまかせなら黄色です。", "#FFE600"),
     ("look", False, "before", "絵の感じは、どんなのがいいですか？「模型」「リアル」のほか、「水彩画」「手描きの絵本」など、何でも言ってください。おまかせなら模型です。（AIへ：作品、作家、キャラクター、会社の名前は使わず、見た目の言葉に直して入れる）", "模型"),
-    ("back", False, "before", "絵の背景は、どんなのがいいですか？部屋、色、光を、言葉で教えてください（例：夕方のあたたかいリビング）。おまかせなら、白と木の明るい部屋です。", "白と木"),
-    ("card_word", False, "before", "動画の終わりに出す一言を、10字までで決めてください。どの話の動画にも同じ物が出るので、何の話でも合う言葉にします。おまかせなら、案を3つ出します。", "ask3"),
+    ("back", False, "before", "人が出る場面の背景は、どんな所がいいですか？（例：白と木の明るい部屋）。おまかせでもいいです。", "白と木"),
+    ("card_word", False, "before", "動画の終わりに出す一言を、10字までで決めてください。どの話の動画にも同じ物が出るので、何の話でも合う言葉にします。おまかせなら「肌のこと、知ろう」です。", "肌のこと、知ろう"),
     ("account", True, "after", "{k}の動画は、どこの、どのアカウントに出しますか？インスタグラム、スレッズ、X、YouTube、TikTok から、1つでも、いくつでも選べます。ほかの種類と同じでも、分けてもいいです。（AIへ：instagram=名前,x=名前 の形で入れる）", None),
     ("see", False, "after", "動画を出す前に、1本ずつ自分で見ますか？「見る」なら、見て「いいよ」と言った物だけが出ます。「見ない」なら、検査に合格した物がそのまま出ます。おまかせなら「見る」です。", "見る"),
     ("every_days", True, "after", "{k}は、何日に1回出しますか？", None),
     ("time", True, "after", "{k}は、何時に出しますか？", None),
 ]
 VOICES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "voices.json"), encoding="utf-8"))["声"]
+AUTO = ("voice", "bgm", "color_text", "color_now", "look", "card_word")   # 聞かない。決めてある物を使い、使う人が言った時だけ変える（1月2日：聞くのは、紹介コード、出る人、背景だけ）
 FREE = {"style": True}                                          # 聞かない。言われた時だけ覚える（曲の感じ。「韻を踏んだラップ、渋い大人の女性の声」など）
 SKIP = {("song", "voice"), ("song", "bgm")}                      # 歌はSunoの曲だけ
 
@@ -88,7 +89,12 @@ def places(v):
 
 
 def load():
-    return json.load(open(FILE, encoding="utf-8")) if os.path.exists(FILE) else {}
+    s = json.load(open(FILE, encoding="utf-8")) if os.path.exists(FILE) else {}
+    for key, per, _, _, dflt in ASK:
+        for box in ([s.setdefault(k, {}) for k in s.get("kinds") or [] if (k, key) not in SKIP] if per else [s]) if key in AUTO else []:
+            if box.get(key) in (None, "", []):
+                box[key] = dflt
+    return s
 
 
 def missing(s, when):

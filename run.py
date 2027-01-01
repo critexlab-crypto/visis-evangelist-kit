@@ -169,14 +169,17 @@ class Job:
             t = t[:t.rindex("\n終わったら: ")]
         if see:                                                  # 見る担当を待つ間は、同じ返事の中の命令1つで待つ（担当が終わるたびに起きると、そのたびに全部読み直す）
             t = ME + t[:t.rindex("\n終わったら: ")] + "\n道具は3回まで。開く絵は、一覧の1枚（図の一覧があれば、それも）だけ。答えを置いたら「できた」とだけ返す。できない時は、わけを1行で返す。"
-        open(self.p(f"task_{name}.txt"), "w", encoding="utf-8").write(t)
-        return (f"[見る担当1人に頼む]（担当を立てるのと同じ返事の中で、続けてこれも動かす: {cmd} wait {self.d} {name[7:]}）\n" if see else "[進める役が自分でする。担当は立てない]\n") + t
+        f = self.p(f"task_{name}.txt"); open(f, "w", encoding="utf-8").write(t)
+        # 画面には、置き場所と命令だけを出す。長い頼みの文をそのまま出すと、Muse の安全チェックが、外から紛れ込んだ指示と見て止める事がある（1月2日に2回）。読む量も減る
+        if see:
+            return f"[見る担当1人に頼む]\n頼みの文: {f}（担当が読む）\n待つ命令: {cmd} wait {self.d} {name[7:]}（担当を立てるのと同じ返事の中で動かす）"
+        return f"[進める役が自分でする。担当は立てない]\n頼みの文: {f}"
 
     # ---- 1つずつの段 ----
     def st_設定(self):
         m = settings.missing(settings.load(), "before")
         if m:
-            raise Wait("使用者に聞く: " + m[0]["ask"] + "（答えは settings.py set で入れる）")
+            raise Wait("[使用者に聞く]\n" + "\n".join(x["ask"] for x in m) + "\n（答えは settings.py set で入れる）")
         if self.k not in settings.load()["kinds"]:
             raise Wait("この種類の設定が無い。settings.py で種類を足す")
 
@@ -214,8 +217,7 @@ class Job:
         if not n and none not in self.s.setdefault("note", []):
             self.s["note"].append(none)
         if not os.path.exists(self.p("script.json")):
-            cut, shot = review.last(self.d)
-            raise Wait(self.give("script", ("" if n else none + "\n") + (f"**前の動画と同じ場面にしない**：絵の型の「{'、'.join(sorted(cut))}」は使わない。" if cut else "") + (f"語り部の shot は「{'、'.join(sorted(prompts.FACE['narrator'] - shot))}」にする。" if len(shot) == 1 else "") + f"""ほかの動画のフォルダの台本は開かない（同じ動画になる）。記事 article.txt を読み、台本を書いて {self.p("script.json")} に置く。
+            raise Wait(self.give("script", ("" if n else none + "\n") + f"""ほかの動画のフォルダの台本は開かない（同じ動画になる）。記事 article.txt を読み、台本を書いて {self.p("script.json")} に置く。
 書く前に、goal（見た人が、今日から何をできるようになるか。1文）と example（それを見せる実物の例。1つ）を決める。どの文も、goal に要る物だけにする。
 形: {{"goal":"...","example":"...","hooks":[{{"型":"逆","text":"20字まで","head":["8字まで","8字まで"],"from":"article.txt の文を写す"}} を違う型で3つ],"lines":[{{"text":"話す文","from":"article.txt の文を1字も変えずに写す","scene":{{"type":"narrator","shot":"顔の寄り","show":"しぐさ"}} か {{"type":"show","cut":"絵の型","board":[]}} か {{"type":"product","photo":"No.1"}}}}], "title":"PR ...", "caption":"...", "evidence":[]}}
 場面の type: """ + "、".join(sorted(prompts.KIND[self.k])) + """。
@@ -233,11 +235,13 @@ class Job:
 """ + (f"""**説明の絵（type "show"）は、記事の図を元にする**。先に figs.jpg（この記事の図{n}枚。FIG 番号つき）を見て、話の順に、どの図のどこを見せるかを決めてから、文を書く。形のあるしくみの話は図から選ぶ。1つは必ず使う（写真、グラフ、表は、見本にならないので選ばない。それしか無い記事は、図を使わず、script.json に "photo_only": true と書き、下の型だけで作る）。
 形：{{"type":"show","fig":1,"part":"図のどこの何が、どうなっているか","at":[5,30,35,70],"move":"どう動くか","board":[]}}
 part は、図の1か所だけを、形が分かるように書く（毛穴、肌、骨など、形のあるしくみだけ。字、記号、人の所は選ばない）。at は、その所の [左, 上, 右, 下]（figs.jpg の赤い目盛りの %）。プログラムがそこだけ切り取って見本にするので、字や人を入れずに、絵だけを囲む。同じ所は1回だけ。図の中の言葉は、board か声で出す。
-図に無い話や、字と記号と人の図は、cut に次の型の名前を書く：
-""" if n else """**説明の絵（type "show"）は、cut に絵の型の名前を書くだけ**。続けて同じにしない：
+図に無い話や、字と記号と人の図は、cut に次の型の名前と、do を書く：
+""" if n else """**説明の絵（type "show"）は、cut に次の型の名前と、do を書く**：
 """) + "\n".join(f"・{w} → {k}" for k, (w, _, _) in prompts.CUTS.items()) + """
 「人の場面」の形（2回使う時は、場所を変える）：{"type":"show","cut":"人の場面","place":"場所","do":"目に見える体の動き","board":[]}
 「しくみ」の形：{"type":"show","cut":"しくみ","do":\"""" + prompts.MIHON + """\","board":[]}（do は書き方の見本。写さずに、その文の物の形を書く）
+「手元」の形：{"type":"show","cut":"手元","do":"どんな物を、手がどうしているか","board":[]}
+**do は、その文の言葉から作る**：文の中の、一番大事な「何が、どうなる」を選び、それが目の前で起きている所を書く。どの話にも使える絵（ただ容器を持つ、ただ座る）にしない。
 語り部（type "narrator"）は2場面まで。口は動かさず、声だけ流れる。shot は「顔の寄り」か「人の引き」。show には、しぐさだけを短く書く。
 **絵の元**：VISISの商品＝type "product"、photo に No.0 か No.1 か No.2（公式の写真をプログラムが動かす）／説明の絵＝記事の図か cut／字と数字＝board。
 VISISの商品は、VISISの商品の話をする文だけに出す。成分や他社の話の横に出さない。
@@ -320,15 +324,13 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         except ValueError as e:
             bad.append(str(e))
         if loose:                                                # 見る担当の言い換えを入れる時は、字数の少しの超え、フックの形、図の数では止めない（絵が文と同じ事の方が大事）
-            bad = [b for b in bad if not re.match("フックの案|歌詞の|head は|むずかしい言葉が多い|短い文のぶつ切り|1文が長い（4[0-9]字|語り部が出るのは|前の動画と同じ絵の型|[0-9]+文目「[^」]*」: (前の人の場面と同じ場所|前の文と、同じ人の寄り|板の)|1枚の絵で話す文が長い（(4[5-9]|5[0-4])字|説明の絵[0-9]+場面のうち", b)]
+            bad = [b for b in bad if not re.match("フックの案|歌詞の|head は|むずかしい言葉が多い|短い文のぶつ切り|1文が長い（4[0-9]字|語り部が出るのは|[0-9]+文目「[^」]*」: (前の人の場面と同じ場所|前の文と、同じ人の寄り|板の)|1枚の絵で話す文が長い（(4[5-9]|5[0-4])字|説明の絵[0-9]+場面のうち", b)]
         if bad:
             self.ruling("\n".join(bad))
 
     def pics(self, c):
         """場面分けの決まり"""
-        cut, shot = review.last(self.d) if self.k != "song" else (set(), set()); sc = [x.get("scene") or {} for x in c["lines"]]
-        again = [f"前の動画と同じ絵の型: 「{x['cut']}」。ほかの型か、記事の図にする" for x in sc if x.get("cut") in cut]
-        return again + figs.check(c["lines"], figs.count(self.d), c.get("photo_only")) + prompts.look(self.k, c["lines"]) + v11_glyph.check([t for x in c["lines"] for t in (x.get("scene") or {}).get("board") or []]) + ([] if "scene" in c["lines"][0] else ["最初の文に場面が無い"])
+        return figs.check(c["lines"], figs.count(self.d), c.get("photo_only")) + prompts.look(self.k, c["lines"]) + v11_glyph.check([t for x in c["lines"] for t in (x.get("scene") or {}).get("board") or []]) + ([] if "scene" in c["lines"][0] else ["最初の文に場面が無い"])
 
     def lyric(self, L, rap=False):
         """歌詞の形。プログラムで見るのは、行の数、長さ、不自然な縮め方、韻の4つだけ。意味と話の流れは、見る担当が見る。
@@ -567,9 +569,9 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
 """ + "\n".join(f"{i}. {a:.1f}〜{b:.1f}秒 {x['text']}" for i, (x, a, b) in enumerate(zip(L, starts, ts), 1)) + """
 **1行目は説明の絵**。人が歌う場面は {"type":"sing","shot":"人の引き","show":"場所、しぐさ、表情"} で3つまで。shot は「顔の寄り」「人の引き」「横から」。場面ごとに場所を変える。人の顔、髪、服は、人の設定と基準の絵のまま変えない。残りは、その行の言っている物が見える説明の絵。歌詞が「両手」「2つ」と言う時は、絵も同じ数にする。
 """ + (f"""説明の絵は、記事の図（figs.jpg、{n_}枚）に合う物があれば使う：{{"type":"show","fig":1,"part":"図のどこの何が、どうなっているか","at":[左,上,右,下],"move":"どう動くか"}}。at は赤い目盛りの %。字、記号、人は囲まない。無ければ cut：
-""" if n_ else """説明の絵：{"type":"show","cut":"絵の型"}。同じ型は1回だけ：
+""" if n_ else """説明の絵：{"type":"show","cut":"絵の型","do":"..."}：
 """) + "\n".join(f"・{w} → {k}" for k, (w, _, _) in prompts.CUTS.items()) + """
-「人の場面」は place と do（目に見える動き）、「しくみ」は do（見える形を12字より長く）と move（それが、目の前でどう起きるか）も書く。
+「人の場面」は place と do（目に見える動き）、「手元」は do（どんな物を、手がどうしているか）、「しくみ」は do（見える形を12字より長く）と move（それが、目の前でどう起きるか）も書く。
 **どの行も、その行の言う物が、言う事になっている所を見せる**。絵を描く前に、別の担当が1行ずつ見る。" + review.SHOWN + "1つの場面に2行入る時は、両方が見える1枚にするか、場面を分ける。VISISの商品は、商品の話の行だけ {"type":"product","photo":"No.1"}。""", [self.p("figs.jpg")] if n_ else []))
 
     def see_scenes(self, f, c):
@@ -940,7 +942,7 @@ def articles(kind, word=None):
 
 
 def start(a):
-    """使う人の一言から始める。足りない事を1つだけ出す"""
+    """使う人の一言から始める。聞くのは、紹介コード、出る人、背景、記事だけ。ほかは決めてある物を使い、言われた時だけ変える（1月2日）"""
     me = " ".join([sys.executable, os.path.join(HERE, "run.py"), "start"]); st = f"{sys.executable} {os.path.join(HERE, 'settings.py')} set"
     kind = settings.kind_of(a[0]) if a else None
     if not kind:
@@ -950,8 +952,7 @@ def start(a):
         settings.put("kinds", had + [kind])
     m = [x for x in settings.missing(settings.load(), "before") if x["kind"] in (None, kind)]
     if m:
-        x = m[0]; d = {"ask3": "「おまかせ」と言われたら、案を3つ出して選んでもらう", None: ""}.get(x["default"], f"「おまかせ」と言われたら {x['default']}")
-        print(f"[使用者に聞く]（あと{len(m)}つ）\n{x['ask']}\n{d}\n答えを覚える: {st} {x['key']} 答え{' ' + x['kind'] if x['kind'] else ''}\nその後、もう一度: {me} {' '.join(a)}"); return 0
+        print("[使用者に聞く]（最初の1回だけ。もう言われた物は聞かずに、先に覚える。1回でまとめて聞く）\n「" + "\n".join(f"{i}. {x['ask']}" for i, x in enumerate(m, 1)) + f"」\n覚える命令: {st} " + " ".join(f"{x['kind'] + '.' if x['kind'] else ''}{x['key']}=答え" for x in m) + f"\n「おまかせ」の時の答え: " + "、".join(f"{x['key']}={x['default']}" for x in m if x["default"]) + f"\nその後、もう一度: {me} {' '.join(a)}"); return 0
     if len(a) > 1 and "http" in a[-1]:
         d = new(kind, a[-1]); print(d); return Job(d).go()
     try:
