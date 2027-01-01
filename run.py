@@ -920,9 +920,9 @@ def articles(kind, word=None):
     b = "visis-skin-book" if kind == "skinbook" else "visis-de-beauty"
     a, keep = [], os.path.join(WORK, f"articles_{b}.json")
     for p in (1, 2, 3):                                          # 1ページに30本ずつ
-        for turn in range(3):                                    # 通信は時々失敗する。1回の失敗で、使用者に住所（URL）を貼らせない（1月2日）
+        for turn in range(2):                                    # Muse は、使用者が「許可する」を押すまで待たせるので、長く待つ。1回の失敗で、使用者に住所（URL）を貼らせない（1月2日）
             try:
-                t = urllib.request.urlopen(urllib.request.Request(f"https://visis.jp/blogs/{b}.atom?page={p}", headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read().decode("utf-8", "replace"); break
+                t = urllib.request.urlopen(urllib.request.Request(f"https://visis.jp/blogs/{b}.atom?page={p}", headers={"User-Agent": "Mozilla/5.0"}), timeout=240).read().decode("utf-8", "replace"); break
             except OSError:
                 t = ""; time.sleep(3 * turn)
         n = [(html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", n)).strip(), u) for e in re.findall(r"(?s)<entry>.*?</entry>", t) for n in re.findall(r"(?s)<title>(.*?)</title>", e)[:1] for u in re.findall(r'<link[^>]*href="([^"]+)"', e)[:1]]
@@ -957,7 +957,7 @@ def start(a):
     except OSError:
         c = []
     suno = f"先に伝える：「歌は、歌詞ができたら、あなたが Suno で曲を作ります。PRに使うので、有料の契約が要ります。無ければ、ブログか肌図鑑にしましょう」\nラップなど、曲の感じを言われたら、先に覚える: {st} style '言われた感じ' song\n" if kind == "song" else ""
-    print(f"[使用者に聞く]\n{suno}" + ("「どの話にしますか？番号で答えてください」\n" + "\n".join(f"{i}. {n}\n   {u}" for i, (n, u) in enumerate(c, 1)) + f"\n別の話がいいと言われたら、その言葉を入れてもう一度: {me} {settings.KINDS[kind]} 言葉" if c else "「作りたい記事のページの住所（URL）を貼ってください」") + f"\n決まったら: {me} {settings.KINDS[kind]} 記事のURL")
+    print(f"[使用者に聞く]\n{suno}" + ("「どの話にしますか？番号で答えてください」\n" + "\n".join(f"{i}. {n}\n   {u}" for i, (n, u) in enumerate(c, 1)) + f"\n別の話がいいと言われたら、その言葉を入れてもう一度: {me} {settings.KINDS[kind]} 言葉" if c else f"「visis.jp を見る許可のボタンが出ていたら、『許可する』を押してください」\n押してもらったら、同じ命令をもう一度: {me} {' '.join(a)}\nそれでも出ない時だけ: 「作りたい記事のページの住所（URL）を貼ってください」") + f"\n決まったら: {me} {settings.KINDS[kind]} 記事のURL")
     return 0
 
 
