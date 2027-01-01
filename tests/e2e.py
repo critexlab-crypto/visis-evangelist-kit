@@ -125,6 +125,14 @@ jsv = lambda o, p: json.dump(o, open(p, "w"), ensure_ascii=False); jsv([[{"no": 
 import hook as _h, numpy as _np
 _c = lambda h: {"title": "PR 汗は肌を守る", "hooks": h, "lines": [{"text": h[0]["text"], "from": "x"}]}
 _g = [{"型": "逆", "text": "汗は、汚れじゃありません。", "head": ["汗は", "汚れじゃない"], "from": "x"}, {"型": "言い直し", "text": "汗を嫌うと、肌は損します。", "head": ["汗を嫌うと", "損します"], "from": "x"}, {"型": "やりがち", "text": "その汗、洗顔料で落としてませんか？", "head": ["その汗", "洗いすぎ"], "from": "x"}]
+import urllib.request as _ur, io as _io
+_uo, _sl, _n9 = _ur.urlopen, run.time.sleep, [0]; run.time.sleep = lambda s: None
+def _net(r, timeout=0, **k):
+    _n9[0] += 1
+    if _n9[0] == 1 or _n9[1:] == ["切"]: raise OSError("切れた")
+    return _io.BytesIO('<entry><title>季節の肌荒れの正体</title><link href="https://visis.jp/blogs/visis-de-beauty/kisetsu"/></entry><entry><title>久しぶりの、モニター開始</title><link href="https://visis.jp/blogs/visis-de-beauty/m"/></entry>'.encode())
+_ur.urlopen = _net; os.makedirs(run.WORK, exist_ok=True); _a1 = run.articles("blog"); _n9.append("切"); _a2 = run.articles("blog"); _ur.urlopen, run.time.sleep = _uo, _sl
+ok("記事の一覧は、通信が1回失敗しても取れ、つながらない時は前の一覧を使う " + str(_a1), len(_a1) == 1 and "季節" in _a1[0][0] and _a2 == _a1)
 ok("おまかせの記事に、お知らせとお客さんの感想は出さない", all(run.re.search(run.NOTICE, x) for x in ("肌図鑑の「疾患」が完成しました", "【動画再編集】動画を新しく修正しました。", "酒さ診断されたお客様の、その後", "VISISお客様からの嬉しいお便り")) and not any(run.re.search(run.NOTICE, x) for x in ("自分の化粧品を、裏の成分表で見分ける方法", "季節の肌荒れの正体", "「紫外線が老化の8割」は、どこから来た数字か")))
 ok("強いフックの案3つは通る " + str(_h.check(_c(_g))), not _h.check(_c(_g)))
 ok("あいさつや「〜について」から始まるフックは止まる", all(any("始まっている" in b for b in _h.check(_c([{**_g[0], "text": t}, *_g[1:]]))) for t in ["みなさん、汗はかきますか？", "汗の役目について話します。"]))
