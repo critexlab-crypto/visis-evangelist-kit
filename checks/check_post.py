@@ -7,7 +7,7 @@ Xのように題名が無い所は "title": null にする（その時は投稿�
 """
 import json, re, sys
 import v7_words, v8_names
-from common import RULES, run
+from common import run
 
 
 def title(p):
