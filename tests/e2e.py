@@ -394,6 +394,23 @@ _o = PS("next").stdout; ok("答えが無いまま、もう一度動いても、�
 ok("違うサイトのURLは受け取らない", PS("done", _p, "instagram", "https://example.com/p/1").returncode == 1 and PS("done", _p, "youtube", "https://youtu.be/a").returncode == 1)
 PS("done", _p, "instagram", "https://www.instagram.com/reel/abc/"); _o = PS("next").stdout; ok("片方だけ残っても、出した方は出さない", "の x。" in _o); PS("fail", _p, "x", "アカウントが違った"); _x = post.items()[0][1]; ok("結果が残り、同じ動画は二度と出ない", _x["done"]["x"].startswith("出せなかった") and "今出す動画" not in PS("next").stdout)
 ok("Xの字の数え方", post.weight("PR あ\nhttps://visis.jp/blogs/visis-de-beauty/abc?ref=A1B2C3") == 3 + 2 + 1 + 23)
+import contextlib, io, urllib.request as _ur
+_sf, _uo = settings.FILE, _ur.urlopen; settings.FILE = T + "/start.json"
+def st(*a):
+    b = io.StringIO()
+    with contextlib.redirect_stdout(b): run.start(list(a))
+    return b.getvalue()
+ok("使う人の言い方から、種類が分かる", [settings.kind_of(w) for w in ("歌の動画を作って", "音楽", "肌図鑑の動画を作って", "ブログの動画", "blog", "こんにちは")] == ["song", "song", "skinbook", "blog", "blog", None])
+ok("種類を言わない時は、種類を聞く", "どの動画を作りますか" in st() and "どの動画を作りますか" in st("こんにちは"))
+ok("「歌」だけで始まり、足りない設定を1つだけ聞く", "紹介コード" in st("歌の動画を作って") and settings.load()["kinds"] == ["song"])
+for _k, _v in dict(ref="A1B2C3", color_text="#FFFFFF", color_now="#FFE600", look="模型", back="白と木", card_word="今日から").items(): settings.put(_k, _v)
+ok("歌には、声を聞かない", "song" in st("歌") and "声を選んで" not in st("歌")); settings.put("character", "40代の女性", "歌")
+_at = "<feed><title>x</title>" + "".join(f'<entry><link rel="alternate" type="text/html" href="https://visis.jp/blogs/visis-de-beauty/a{i}"/><title>話{i}</title></entry>' for i in range(5)) + "</feed>"
+_ur.urlopen = lambda *a, **k: io.BytesIO(_at.encode()); _o = st("歌"); ok("設定がそろうと、記事を3つ出す。歌は Suno の事を先に伝える", _o.count("/visis-de-beauty/a") == 3 and "Suno" in _o and "Suno" not in st("歌", "x").split("どの話")[1])
+ok("言った言葉の記事だけを出す", st("歌", "話4").count("/visis-de-beauty/a") == 1 and "/a4" in st("歌", "話4"))
+_d = run.new("歌", "https://visis.jp/blogs/visis-de-beauty/a4?ref=A1B2C3"); ok("もう使った記事は出さない", run.Job(_d).k == "song" and "/a4" not in "".join(st("歌") for _ in range(12)))
+def _no(*a, **k): raise OSError("x")
+_ur.urlopen = _no; ok("記事の一覧が取れない時は、URLを聞く", "URL" in st("歌")); settings.FILE, _ur.urlopen = _sf, _uo
 _vb = T + "/vt/bin"; os.makedirs(_vb); open(_vb + "/python", "w").write('#!/bin/sh\necho "専用 $@"\n'); os.chmod(_vb + "/python", 0o755); _ve = {**os.environ, "VISIS_VENV": T + "/vt"}; _base = os.path.join(sys.base_prefix, "bin", "python3")
 ok("部品の専用の場所があれば、どの命令もそこで動かし直す", all(subprocess.run([_base, f"{K}/{f}.py", "x y"], capture_output=True, text=True, env=_ve).stdout == f"専用 {K}/{f}.py x y\n" for f in ("run", "setup", "verify", "voice", "settings", "post")))
 ok("専用の場所が無ければ、そのまま動く", "専用" not in subprocess.run([_base, f"{K}/settings.py", "next"], capture_output=True, text=True, env={**_ve, "VISIS_VENV": T + "/nai"}).stdout)
