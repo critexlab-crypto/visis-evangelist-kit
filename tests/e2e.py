@@ -326,7 +326,7 @@ _en = {**os.environ, "VISIS_KIT_URL": f"http://127.0.0.1:{_sv.server_port}/files
 _o = _run("nap", "0"); ok("途中の命令は、置き場を見に行かない", _o.returncode == 0 and "新しい決まり" not in open(_me + "/data/moto.md").read())
 _o = _run("new", "blog", S); ok("新しい動画を始める時に、置き場の新しい物に変わる", "自動で取り直しました" in _o.stdout and "新しい決まり" in open(_me + "/data/moto.md").read())
 open(_me + "/hook.py", "a").write("#"); _o = _run("nap", "0"); ok("手元の中身が変えられたら、取り直して続ける", _o.returncode == 0 and not open(_me + "/hook.py").read().endswith("#"))
-_sv.shutdown(); _sv.server_close(); _o = _run("new", "blog", S); ok("置き場につながらなくても、手元の一式で進む", "手元の一式で進めます" in _o.stdout and "次にする事" in _o.stdout)
+_sv.shutdown(); _sv.server_close(); _o = _run("new", "blog", S); ok("置き場を見られない時は、古い道具のまま作らずに止まる", _o.returncode == 3 and "許可する" in _o.stdout and "次にする事" not in _o.stdout); _o = subprocess.run([sys.executable, K + "/run.py", "new", "blog", S], capture_output=True, text=True, env={**os.environ, "VISIS_KIT_URL": ""}); ok("「今の道具のままでいい」と言われた時は、進む", "次にする事" in _o.stdout)
 _o = subprocess.run([sys.executable, _me + "/verify.py", "--quick"], capture_output=True, text=True, env=_en); ok("最初の確かめは、置き場につながらなくても通る", "全部合格" in _o.stdout)
 open(_me + "/hook.py", "a").write("#"); _o = _run("nap", "0"); ok("中身が変えられていて、取り直せない時は止まる", _o.returncode == 3)
 # ---- 歌：曲をもらって、前と後ろを切り、最後まで通す
