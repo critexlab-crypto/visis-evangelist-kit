@@ -11,7 +11,6 @@ import datetime as D
 ng = []
 def ok(name, c):
     print(("[OK] " if c else "[NG] ") + name); c or ng.append(name)
-_last = review.last; review.last = lambda f: (set(), set())       # 試験用の動画は同じ台本の写しなので、前の動画との見比べは、別に試す
 real = run.Job.tool
 def tool(self, f, *a):
     if f != "check_voice_subs.py":
@@ -34,8 +33,8 @@ def seen(d, no=(), who="場面を見る担当"):
     """歌の場面を、絵の前に見比べる答え"""
     q = json.load(open(d + "/ask_scenes.json")); json.dump({"印": q["印"], "見た担当": who, "1行ずつ": {k: {"行の物": "成分表", "行の出来事": "裏にある", "絵の物": "丸い玉" if int(k) in no else "成分表", "絵の出来事": "置いてある" if int(k) in no else "裏にある", "同じ": "いいえ" if int(k) in no else "はい", "直し": "裏を見る手"} for k in q["答え方"]["1行ずつ"]}}, open(d + "/review_scenes.json", "w"), ensure_ascii=False)
 HK = lambda t: [{"型": "やりがち", "text": t, "head": ["成分表は", "見ないと損"], "from": "元の記事の文です。"}, {"型": "逆", "text": "成分表は、飾りじゃありません。", "head": ["成分表は", "飾りじゃない"], "from": "元の記事の文です。"}, {"型": "山場", "text": "成分表で一番多いのは、水なんです。", "head": ["一番多い", "のは水"], "from": "元の記事の文です。"}]
-L = [("化粧品の裏の成分表、見てませんか？", dict(type="show", cut="手に取る")), ("実は、多い順に並んでいるんです。", dict(type="show", cut="しくみ", do="丸い粒が、2列に並んだ膜の断面。間に水がある", board=["前の方＝多い", "後ろ＝少ない"])),
-     ("だから、最初の方だけ見ます。", dict(type="narrator", place="明るい部屋", shot="顔の寄り")), ("今夜、1本だけ見てください。", dict(type="show", cut="塗る"))]
+L = [("化粧品の裏の成分表、見てませんか？", dict(type="show", cut="手元", do="棚の白い容器を1本、手が取っている")), ("実は、多い順に並んでいるんです。", dict(type="show", cut="しくみ", do="丸い粒が、2列に並んだ膜の断面。間に水がある", board=["前の方＝多い", "後ろ＝少ない"])),
+     ("だから、最初の方だけ見ます。", dict(type="narrator", place="明るい部屋", shot="顔の寄り")), ("今夜、1本だけ見てください。", dict(type="show", cut="手元", do="手の甲に、指で化粧水をのばしている"))]
 def script(d, lines=L, **k):
     json.dump({"goal": "成分表を見られる", "example": "化粧水", "hooks": k.get("hooks", HK(lines[0][0])), "lines": [{"text": t, "from": "元の記事の文です。", **({"scene": s} if s else {})} for t, s in lines], "title": k.get("title", "PR 化粧品の成分表"), "caption": "成分表の見方です。"}, open(d + "/script.json", "w"), ensure_ascii=False)
 def clips(d, sec=None):
@@ -79,8 +78,7 @@ ok("正しく「しょう」と読んだ声を、録り直しで「あきら」�
 ok("「低刺激」は、言葉の説明なら通り、効き目として言えば止まる", not run.v7_words.check(["低刺激は、昔よりマイルドなだけです。", "「低刺激」と書いてあります。"]) and all(run.v7_words.check([x]) for x in ("低刺激で安心です。", "低刺激の化粧水です。", "無刺激です。")))
 ok("人の名前の読みもある1字の漢字だけ、声にはかなで渡す", voice.reading("一つの章にせず、力を抜く。角質層は、99%です。") == "一つのしょうにせず、ちからを抜く。角質層は、99%です。" and voice.reading("肌と水と油の、2人の膜") == "肌と水と油の、2人の膜")
 import review as _rv, tempfile as _tf
-_ud = _tf.mkdtemp(); json.dump({"lines": [{"text": "あ", "scene": {"type": "show", "cut": "手に取る"}}, {"text": "い", "scene": {"type": "show", "cut": "しくみ"}}]}, open(_ud + "/script.json", "w"), ensure_ascii=False)
-ok("見る担当に、もう使った絵の型を伝える", "（手に取る）は選ばない" in _rv.used(_ud))
+_ud = _tf.mkdtemp(); json.dump({"lines": [{"text": "あ", "scene": {"type": "show", "cut": "手元", "do": "棚の白い容器を1本、手が取っている"}}, {"text": "い", "scene": {"type": "show", "cut": "しくみ"}}]}, open(_ud + "/script.json", "w"), ensure_ascii=False)
 _wj = run.Job.__new__(run.Job); _wj.p = lambda *a: os.path.join(_ud, *a); _wj.why("声", "理由A"); _wj.why("台本のチェック", "理由B")
 ok("だめだった理由を、出た文のまま残す", open(_ud + "/why.txt", encoding="utf-8").read() == "【声】理由A\n【台本のチェック】理由B\n")
 ok("小数点の数字と年は、かなで渡す", voice.reading("角質層は、0.02ミリです。") == "角質層は、レーテンゼロニーミリです。" and voice.reading("2025年に、3人") == "ニセンニジューゴネンに、3人")
@@ -96,7 +94,7 @@ rule("チェック1", "[不合格] 9 声と台本", "止まる", "読み間違�
 import review as _r, prompts as _p
 ok("言い換えで消えた言葉は、画面の字からも消える", _r.left(["今夜やる事", "泡でやさしく洗う"], "今夜は、泡でこすらずやさしく洗ってください。", "今夜は、洗いすぎないように洗ってください。") == ["今夜やる事"])
 ok("消えていない字は残る", _r.left(["前の方＝多い"], "前の方が多いです。", "前の方が、多く入っています。") == ["前の方＝多い"])
-_n = [{"text": "あ", "scene": dict(type="narrator", shot="顔の寄り")}, {"text": "い", "scene": dict(type="show", cut="手に取る")}, {"text": "う", "scene": dict(type="narrator", shot="顔の寄り")}, {"text": "え", "scene": dict(type="show", cut="塗る")}]
+_n = [{"text": "あ", "scene": dict(type="narrator", shot="顔の寄り")}, {"text": "い", "scene": dict(type="show", cut="手元", do="棚の白い容器を1本、手が取っている")}, {"text": "う", "scene": dict(type="narrator", shot="顔の寄り")}, {"text": "え", "scene": dict(type="show", cut="手元", do="手の甲に、指で化粧水をのばしている")}]
 ok("語り部2場面は通る", not any("2場面まで" in b for b in _p.look("blog", _n)))
 ok("語り部3場面は止まる", any("2場面まで" in b for b in _p.look("blog", _n + [_n[0]])))
 import figs as _fg, io as _io
@@ -105,19 +103,19 @@ FU = "https://visis.jp/blogs/visis-skin-book/21-acne#top"; fd = run.new("skinboo
 H = f'<p>文</p><img class="a" src="{C}a.jpg?v=1&amp;width=800" alt=""><img data-src="//visis.jp/cdn/shop/articles/b-c.webp?v=2"><img src="{C}a.jpg?v=9"><img src="{C}d.png"><img src="https://example.com/x.jpg"><img src="{C}icon.svg">'
 open(fd + "/figs.txt", "w").write("\n".join(_fg.pick(H))); ok("記事の図の住所を、記事を読んだ時に取る（同じ物、よその絵、飾りは外す）", [u.split("/3093/")[1] for u in _fg.names(fd)] == ["files/a.jpg", "articles/b-c.webp", "files/d.png"])
 ok("記事の図を取って、1枚に並べる", _fg.get(fd) == 3 and _fg.count(fd) == 3 and Image.open(fd + "/figs.jpg").height > 1900); open(T + "/figs.txt", "w").write("なし"); ok("図が無い記事は0枚。登録の一覧も残っていない", not _fg.names(T) and not os.path.exists(run.HERE + "/data/figs.json"))
-ok("写真だけの記事は、図を使わなくても通る", not _fg.check([{"text": "あ", "scene": dict(type="show", cut="塗る")}], 3, True))
+ok("写真だけの記事は、図を使わなくても通る", not _fg.check([{"text": "あ", "scene": dict(type="show", cut="手元", do="手の甲に、指で化粧水をのばしている")}], 3, True))
 
 try: run.Job(run.new("blog", "http://127.0.0.1:9/x")).article(); r = ""
 except run.Wait as e: r = str(e)
 ok("記事を開けない時は、本文と図の住所を1回で頼む", "article.txt" in r and "figs.txt" in r)
 _s = lambda **k: {"text": "あ", "scene": dict(type="show", **({"at": [5, 20, 35, 70]} if k.get("fig") else {}), **k)}; _g1 = _s(fig=1, part="左の段、左から2番目の毛穴", move="黒い栓が大きくなる。"); _g2 = _s(fig=2, part="左の段の、毛穴が詰まった所", move="粒が増える。")
-ok("図は1つ使えば通る", not _fg.check([_s(cut="泡で洗う"), _s(cut="塗る"), _g1], 3)); ok("図を1つも使わないと止まる", any("1つも使っていない" in b for b in _fg.check([_s(cut="泡で洗う"), _s(cut="塗る")], 3)))
-ok("無い図、短い part、同じ所の2回は止まる", len(_fg.check([_s(fig=9, part="毛穴", move=""), _g1, _g1], 3)) >= 4); ok("図が無い記事は、言葉の型で通る", not _fg.check([_s(cut="しくみ", do="丸い粒が、2列に並んだ膜の断面。間に水がある"), _s(cut="塗る")], 0))
+ok("図は1つ使えば通る", not _fg.check([_s(cut="手元", do="両手の上で、白い泡をころがしている"), _s(cut="手元", do="手の甲に、指で化粧水をのばしている"), _g1], 3)); ok("図を1つも使わないと止まる", any("1つも使っていない" in b for b in _fg.check([_s(cut="手元", do="両手の上で、白い泡をころがしている"), _s(cut="手元", do="手の甲に、指で化粧水をのばしている")], 3)))
+ok("無い図、短い part、同じ所の2回は止まる", len(_fg.check([_s(fig=9, part="毛穴", move=""), _g1, _g1], 3)) >= 4); ok("図が無い記事は、言葉の型で通る", not _fg.check([_s(cut="しくみ", do="丸い粒が、2列に並んだ膜の断面。間に水がある"), _s(cut="手元", do="手の甲に、指で化粧水をのばしている")], 0))
 _o = prompts.order("skinbook", 0, {**_g1["scene"], "start": 0, "end": 3}, {"character": "x"}) if "prompts" in globals() else __import__("prompts").order("skinbook", 0, {**_g1["scene"], "start": 0, "end": 3}, {"character": "x"})
 ok("絵の文は、図のその所を描き直す形になる", "見本に渡した絵（左の段、左から2番目の毛穴）" in _o["still"] and _o["fig"] == 1 and _o["motion"].startswith("黒い栓が大きくなる。") and "字" not in _o["still"].split("見本に渡した絵")[1].split("）を")[0])
 try: J(fd).st_台本()
 except (run.Wait, run.Bad): pass
-json.dump({"kind": "skinbook"}, open(fd + "/x.json", "w")); open(fd + "/article.txt", "w").write("元の記事の文です。" * 60); J(fd).go(); tt = open(fd + "/task_script.txt").read(); ok("台本の頼みに、図を先に見る事と、図の一覧が入る", "figs.jpg" in tt and "1つは必ず使う" in tt and "→ 肌の荒れ" not in tt and "→ 泡で洗う" in tt)
+json.dump({"kind": "skinbook"}, open(fd + "/x.json", "w")); open(fd + "/article.txt", "w").write("元の記事の文です。" * 60); J(fd).go(); tt = open(fd + "/task_script.txt").read(); ok("台本の頼みに、図を先に見る事と、図の一覧が入る", "figs.jpg" in tt and "1つは必ず使う" in tt and "→ 肌の荒れ" not in tt and "→ 手元" in tt)
 q = lambda a: _fg.check([_s(fig=1, part="左の段、左から2番目の毛穴", move="ゆれる。") if a is None else {"text": "あ", "scene": dict(type="show", fig=1, part="左の段、左から2番目の毛穴", move="ゆれる。", at=a)}], 3); ok("図の場所の数字が無い、広すぎる時は止まる", not q(None) and q([]) and q([0, 0, 100, 100]) and q([5, 5, 6, 90]))
 ok("箱や字の所を選ぶと止まる", any("人の場面" in b for b in _fg.check([_s(fig=1, part="右半分の、酸素が届かないの箱", move="ゆれる。")], 3)))
 _F = lambda f, p: dict(type="show", fig=f, part=p, at=[5, 20, 35, 70], move="黒い栓が、少しずつ大きくなる。")
@@ -187,7 +185,7 @@ clips(d, .5); J(d).go(); ok("チェック2で待つ", name(d) == "チェック2"
 u = d + "_u"; shutil.copytree(d, u); aq = json.load(open(u + "/ask_stills.json")); ok("止まった絵の時は、絵の入れ替えを頼まない", "場面ごと" not in aq["答え方"] and "場面の直し" not in aq["答え方"])
 answer(u, "stills", r={review.CLEAR: "だめ"}); s0 = open(u + "/orders.json").read(); r = J(u).go(); ok("文と反対の絵は、1回だけ直しに回り、台本の絵の決め方は変わらない", r == 1 and open(u + "/orders.json").read() == s0 and not st(u).get("stop"))
 y = d + "_y"; shutil.copytree(d, y); sy = st(y); sy["at"] = run.STAGES.index("薬機法と中身"); sy["swap"] = 0; sy["ok"] = {}; json.dump(sy, open(y + "/state.json", "w")); os.path.exists(y + "/review_yakki.json") and os.remove(y + "/review_yakki.json"); J(y).go()
-answer(y, "yakki", no={"4": {"cut": "水で流す"}}); q = json.load(open(y + "/review_yakki.json")); ok("全部「合格」と書いても、1場面が「いいえ」なら不合格", any("4番" in b for b in review.read("yakki", [y + "/script.json"], y, "進める役")))
+answer(y, "yakki", no={"4": {"cut": "手元", "do": "腕の上を、水がさらさら流れている"}}); q = json.load(open(y + "/review_yakki.json")); ok("全部「合格」と書いても、1場面が「いいえ」なら不合格", any("4番" in b for b in review.read("yakki", [y + "/script.json"], y, "進める役")))
 q8 = json.loads(json.dumps(q)); q8["場面ごと"].pop("2"); json.dump(q8, open(y + "/review_yakki.json", "w"), ensure_ascii=False); ok("1場面でも答えが抜けていたら、見た事にしない", review.read("yakki", [y + "/script.json"], y, "進める役")[0].startswith("まだ"))
 q["場面の直し"] = {"4": {"cut": "無い型"}}; json.dump(q, open(y + "/review_yakki.json", "w"), ensure_ascii=False); b4 = open(y + "/script.json").read(); J(y).go(); ok("絵だけの違いで、案が使えない時は、元の絵のまま止まらずに進む", json.loads(b4)["lines"][3]["scene"] == json.load(open(y + "/script.json"))["lines"][3]["scene"] and run.STAGES.index(name(y)) > run.STAGES.index("薬機法と中身") and not st(y).get("stop"))
 for t, want in [("詰まらなければニキビにならないんです", 1), ("皮脂を取り切る強い洗いを止めてみてください", 1), ("ニキビの入口は、皮脂じゃありません", 1), ("こすらずに洗います", 1), ("見ずに買ってませんか？", 1), ("成分表、見た事ありませんか？", 0), ("ふさがれると酸素が届かず、アクネ菌が増えます", 0), ("増えたアクネ菌で、炎症が起きます", 0)]: ok(f"打ち消しの印 {t}", bool(review.NOT.search(t)) == bool(want))
@@ -197,26 +195,26 @@ q = run.prompts.order("blog", 0, dict(type="show", cut="人の場面", place="�
 q = lambda **k: run.prompts.look("skinbook", [{"text": "今日は5分、座ってみてください。", "scene": dict(type="show", cut="人の場面", **k)}]); ok("人の場面は、場所と目に見える動きが無いと止まる", q() and q(do="床に座って目を閉じている") and q(place="居間", do="頭のそばに考えが浮かんでいる") and not q(place="居間", do="床に座って目を閉じている"))
 q = lambda *c: run.prompts.look("blog", [{"text": "あ", "scene": dict(type="show", **x)} for x in c]); _w = dict(cut="しくみ", do="肌の表面を切った断面。うすい膜が1枚、水を押さえている")
 ok("書き方の見本を、そのまま写したら止まる", "見本を写している" in "".join(q({**_w, "do": run.prompts.MIHON})) and not q(_w)); ok("しくみの動きは、書いた事が起きる", "端からはがれていく。" in run.prompts.order("song", 0, dict(type="show", start=0, end=3, move="膜が、端からはがれていく", **_w), {})["motion"] and "ゆっくり動く" in run.prompts.order("blog", 0, dict(type="show", start=0, end=3, **_w), {})["motion"])
-ok("同じ絵の型は1本に1回だけ", q(dict(cut="手に取る"), dict(cut="塗る"), dict(cut="手に取る")) and not q(dict(cut="手に取る"), dict(cut="塗る"), _w)); ok("しくみは、形を書かないと止まる", q(dict(cut="しくみ")) and q(_w, _w))
+ok("しくみは、形を書かないと止まる", q(dict(cut="しくみ")) and q(_w, _w))
 import tempfile as _t, shutil as _s2; _k = _t.mkdtemp() + "/kit"; _s2.copytree(run.HERE, _k, ignore=_s2.ignore_patterns("work", "__pycache__")); open(_k + "/my-settings.json", "w").write("私の設定"); open(_k + "/figs.py", "a").write("#古い"); os.makedirs(_k + "/work"); open(_k + "/work/a", "w").write("動画")
 _c = subprocess.run([sys.executable, run.HERE + "/verify.py", "into", _k], capture_output=True, text=True); ok("一式の入れ替えで、設定と作りかけは残る", "全部合格" in _c.stdout and "figs.py" in _c.stdout and [open(_k + x).read() for x in ("/my-settings.json", "/work/a")] == ["私の設定", "動画"])
 q = lambda a, b: run.prompts.look("skinbook", [{"text": "あ", "scene": dict(type="show", cut="人の場面", place=p, do=f"目を閉じて座っている{i}")} for i, p in enumerate((a, b))]); ok("人の場面が続く時、同じ場所だと止まる", q("居間", "居間") and not q("居間", "庭のベンチ"))
 q = lambda **k: run.prompts.order("skinbook", 0, {"type": "show", "cut": "人の場面", "place": "居間", "do": "目を閉じて座っている", "start": 0, "end": 3, **k}, {"character": "女性"})["still"]; ok("見出しが出る場面は顔を下げ、人の場面に化粧品を足さない", "4割より下" in q(head=["あ"]) and "3割から5割" not in q(head=["あ"]) and "3割から5割" in q() and not __import__("re").search("化粧品|コットン|タオル", q()))
 q = lambda p: _fg.check([{"text": "あ", "scene": dict(type="show", fig=1, part=p, at=[5, 20, 35, 70], move="ゆれる。")}], 3); ok("図の記号や人は選べず、しくみは選べる", all(q(p) for p in ("左の段、頭の上に浮かぶ考えの雲", "左の段、シーソーの上がった方の側", "右の段、座って目を閉じた女性の姿", "右半分、素肌の顔の頬にツヤの光がある所", "右半分に並ぶ、3つの丸い印", "上の、湿度が下がっていくグラフの線")) and not any(q(p) for p in ("右半分の横向きの顔の骨、目のくぼみ", "左の段の、肌の断面のすき間", "左から2番目の、ふさがった毛穴")))
 q = {l: [run.prompts.order("skinbook", 0, {**x, "type": "show", "start": 0, "end": 3}, {"character": "女性", "look": l})["still"] for x in (dict(fig=1, part="左の段の、肌の断面", move="光る。"), dict(cut="しくみ", do="丸い粒が、2列に並んだ膜の断面。間に水がある"), dict(cut="人の場面", do="窓の外を見ている"))] for l in ("模型", "リアル", "水彩画")}; ok("絵の感じは、何を頼まれても、全部の場面に同じ物が付く", all(len({x.split("絵の感じ：")[1] for x in q[l]}) == 1 for l in q) and "やさしい色の立体の模型" in q["模型"][0] and not any("模型" in x for l in ("リアル", "水彩画") for x in q[l]) and all("絵の感じ：水彩画" in x for x in q["水彩画"]))
-q = [run.prompts.order("skinbook", 0, {**x, "type": "show", "start": 0, "end": 3}, {"character": "女性", "back": "夕方のリビング、色はこげ茶"})["still"] for x in [dict(fig=1, part="肌の断面", move="光る。"), dict(cut="人の場面", place="ソファ", do="座っている")] + [dict(cut=c) for c in run.prompts.CUTS if c not in ("人の場面", "しくみ")]]; ok("背景を変えると、全部の場面が変わり、前の白い部屋が残らない", all("夕方のリビング、色はこげ茶" in x and not __import__("re").search("緑の葉|白いタオル|木の色|白い木|明るい洗面所|朝の部屋", x) for x in q))
+q = [run.prompts.order("skinbook", 0, {**x, "type": "show", "start": 0, "end": 3}, {"character": "女性", "back": "夕方のリビング、色はこげ茶"})["still"] for x in [dict(cut="人の場面", place="ソファ", do="座っている"), dict(cut="手元", do="容器の裏を指でなぞる"), dict(fig=1, part="肌の断面", move="光る。"), dict(cut="しくみ", do="うすい膜が1枚")]]; ok("人と手元の場面は設定の背景、しくみと図は部屋の無い背景", all(("夕方のリビング" in x) == (i < 2) and ("部屋、家具、机" in x) == (i > 1) and "朝の部屋" not in x for i, x in enumerate(q)))
 try: settings.put("look", "あ" * 61); ok("長すぎる絵の感じは入らない", False)
 except ValueError: ok("長すぎる絵の感じは入らない", True)
 ok("絵の決まりは1つだけで、見る担当と台本の頼みが同じ文を使う", review.HOW in json.load(open(d + "/ask_yakki.json"))["決まり"] and "場面ごと" in json.load(open(d + "/ask_yakki.json"))["答え方"] and review.MEAN not in review.ITEMS["stills"] + review.ITEMS["moved"])
 answer(d, "stills"); r = J(d).go(); ok("短い絵は止まる", r == 1 and name(d) == "動く絵")
 clips(d); t = time.time(); J(d).go(); print("   つなぐ時間", round(time.time() - t), "秒"); ok("チェック3の別のAIを待つ", name(d) == "チェック3")
 
-os.remove(fd + "/orders.json"); zz = json.load(open(fd + "/state.json")); zz["kind"] = "blog"; json.dump(zz, open(fd + "/state.json", "w"), ensure_ascii=False); script(fd, [("化粧品の裏の成分表、見てませんか？", _F(1, "左の段、左から2番目の毛穴。出口が黒い")), ("実は、多い順に並んでいるんですよ。", _F(1, "左の段、右端の毛穴。黄色い粒")), ("見つけた時は、だから安心ですよね。", dict(type="narrator", shot="顔の寄り", place="明るい部屋")), ("今夜は、手に取って見てみてください。", dict(type="show", cut="手に取る"))]); rr = J(fd).go()
+os.remove(fd + "/orders.json"); zz = json.load(open(fd + "/state.json")); zz["kind"] = "blog"; json.dump(zz, open(fd + "/state.json", "w"), ensure_ascii=False); script(fd, [("化粧品の裏の成分表、見てませんか？", _F(1, "左の段、左から2番目の毛穴。出口が黒い")), ("実は、多い順に並んでいるんですよ。", _F(1, "左の段、右端の毛穴。黄色い粒")), ("見つけた時は、だから安心ですよね。", dict(type="narrator", shot="顔の寄り", place="明るい部屋")), ("今夜は、手に取って見てみてください。", dict(type="show", cut="手元", do="棚の白い容器を1本、手が取っている"))]); rr = J(fd).go()
 ok("図を使った台本が、台本のチェックを通って先へ進む " + str(json.load(open(fd + "/state.json")).get("fix")), rr == 0 and name(fd) == "薬機法と中身")
 answer(fd, "yakki", no={"2": {"fig": 2, "at": [5, 20, 35, 70], "part": "左の段の、開いている毛穴。中に何も無い", "move": "皮脂が外へ流れる。"}}); J(fd).go(); fs = json.load(open(fd + "/script.json"))["lines"]; ok("文と反対の絵は、絵を作る前に、台本の所で入れ替わる", fs[1]["scene"].get("fig") == 2 and "開いている" in fs[1]["scene"]["part"] and fs[0]["scene"]["fig"] == 1 and fs[1]["text"].startswith("実は"))
 z = json.load(open(fd + "/script.json")); fz = fd + "z"; shutil.copytree(fd, fz); fig2 = json.loads(json.dumps(z)); zs = json.load(open(fz + "/state.json")); zs["at"] = run.STAGES.index("薬機法と中身"); zs["ok"] = {}; zs["swap"] = 0; json.dump(zs, open(fz + "/state.json", "w"), ensure_ascii=False)
-os.path.exists(fz + "/review_yakki.json") and os.remove(fz + "/review_yakki.json"); J(fz).go(); answer(fz, "yakki", no={"1": {"fig": 1, "at": [5, 20, 35, 70], "part": "右半分の「乾燥」と書いた箱", "move": "光る。"}, "2": {"cut": "宇宙"}, "4": {"cut": "泡で洗う"}}); J(fz).go(); fs = json.load(open(fz + "/script.json"))["lines"]
-ok("使えない案（字の箱、無い型）は飛ばして、使える案だけ入れて進む", fs[0]["scene"]["fig"] == 1 and fs[1]["scene"].get("cut") != "宇宙" and fs[3]["scene"].get("cut") == "泡で洗う" and name(fz) == "止まった絵" and not st(fz).get("stop"))
+os.path.exists(fz + "/review_yakki.json") and os.remove(fz + "/review_yakki.json"); J(fz).go(); answer(fz, "yakki", no={"1": {"fig": 1, "at": [5, 20, 35, 70], "part": "右半分の「乾燥」と書いた箱", "move": "光る。"}, "2": {"cut": "宇宙"}, "4": {"cut": "手元", "do": "両手の上で、白い泡をころがしている"}}); J(fz).go(); fs = json.load(open(fz + "/script.json"))["lines"]
+ok("使えない案（字の箱、無い型）は飛ばして、使える案だけ入れて進む", fs[0]["scene"]["fig"] == 1 and fs[1]["scene"].get("cut") != "宇宙" and "泡" in fs[3]["scene"].get("do", "") and name(fz) == "止まった絵" and not st(fz).get("stop"))
 rule("薬機法と中身", review.MEAN + ": だめ x", "進む", "絵の違い、直した後"); rule("薬機法と中身", review.MEAN + ": だめ x\n約束: だめ", "止まる", "絵の違いと薬機法の両方、直した後でも")
 Image.new("RGB", (720, 1280), (90, 90, 90)).save(fd + "/base.png"); J(fd).go(); mm = open(fd + "/task_make1.txt").read() if os.path.exists(fd + "/task_make1.txt") else ""; ok("声の後、絵を作る担当の頼みに、図の場所と描き直す文が入る", name(fd) == "止まった絵" and mm.count("figs/cut_01.png") == 1 and mm.count("figs/cut_02.png") == 1 and Image.open(fd + "/figs/cut_01.png").size == (480, 450) and os.path.exists(fd + "/figs_box.jpg") and "左から2番目の毛穴" in mm)
 e = d + "_lk"; shutil.copytree(d, e); h1 = run.lock(e); t0 = time.time(); q = subprocess.Popen([sys.executable, K + "/run.py", "go", e], stdout=subprocess.PIPE, text=True); time.sleep(4); alive = q.poll() is None; h1.close(); out = q.communicate(timeout=300)[0]
@@ -251,7 +249,7 @@ ok("6本使った後の作り直しは、止まった絵で代わりにせず「
 j.s["used0"] = j.used(); r = ""; json.dump([[dict(no=3, sec=2, still="絵", motion="動き")]], open(q + "/orders.json", "w"))
 try: j.need("clips", "動かす")
 except run.Wait as x: r = str(x)
-ok("「続けて」の後は、足りない物だけを頼む", "3=場所" in r and "『続けて』" not in r)
+ok("「続けて」の後は、足りない物だけを頼む", "3=場所" in open(q + "/task_clips.txt").read() and "『続けて』" not in r)
 j.s["used0"] = j.used() - 5; r = ""
 try: j.left([3, 4])
 except run.Wait as x: r = str(x)
@@ -265,11 +263,11 @@ _I.new("RGB", (270, 480), (218, 230, 240)).save(q + "/flat.png"); ok("図をそ�
 import f3_still, f0_video
 z = [dict(type="narrator", shot="顔の寄り", show="容器を手に持つ", start=0, end=2), dict(type="show", show="容器を並べる", shot="真上から", place="洗面所", start=2, end=4)]; oz = [q["still"] for b in run.prompts.orders("blog", z, {"character": "女性"}) for q in b]
 ok("語り部のしぐさも絵に出る", "しぐさ：容器を手に持つ" in oz[0]); ok("真上からの絵は机の上", "場所：机の上" in oz[1] and "場所：洗面所" not in oz[1])
-CT = lambda c: dict(type="show", cut=c)
-for nm, ln, want in [("無い型", [("あ", CT("宇宙"))], "は無い"), ("同じ型が続く", [("あ", CT("塗る")), ("い", CT("塗る"))], "もう使った"), ("違う型が続く", [("あ", CT("塗る")), ("い", CT("手に取る"))], None)]:
+CT = lambda c, d="": dict(type="show", cut=c, **({"do": d} if d else {}))
+for nm, ln, want in [("無い型", [("あ", CT("宇宙"))], "は無い"), ("同じ絵が続く", [("あ", CT("手元", "容器の裏を指でなぞる")), ("い", CT("手元", "容器の裏を指でなぞる"))], "もう使った"), ("何をしているかが無い手元", [("あ", CT("手元"))], "手がどうしているか"), ("違う絵が続く", [("あ", CT("手元", "容器の裏を指でなぞる")), ("い", CT("手元", "両手で白い泡をころがす"))], None)]:
     b = run.prompts.look("blog", [{"text": x, "scene": s} for x, s in ln]); ok(f"絵の型 {nm} → {'止まる' if b else '通す'}", (want in "".join(b)) if want else not b)
 for c in run.prompts.CUTS:
-    q = run.prompts.order("blog", 0, dict(type="show", cut=c, start=0, end=3), {"character": "女性"}); ok(f"型「{c}」の指示に背景が付き、化粧品の話は物の場面だけ", "背景：" in q["still"] and ("美容の動画" in q["still"]) == (c not in ("人の場面", "しくみ")) and "横線" not in q["still"])
+    q = run.prompts.order("blog", 0, dict(type="show", cut=c, do="両手で白い泡をころがしている", say="泡で、やさしく洗います。", start=0, end=3), {"character": "女性", "back": "夜のリビング"}); ok(f"型「{c}」の絵に、話す言葉が入り、しくみには部屋を付けない", "「泡で、やさしく洗います。」" in q["still"] and ("夜のリビング" in q["still"]) == (c != "しくみ") and "美容の動画" not in q["still"] and "横線" not in q["still"])
 ok("声：おまかせは、出る人に合わせる", voice.pick("auto", "30代の女性").endswith("5597_ja_jp_feafc247") and "8380" in voice.pick("auto", "40代の男性") and "3850" in voice.pick(4))
 try: settings.put("voice", "かわいい声", "blog"); ok("見本に無い声は入らない", False)
 except ValueError: ok("見本に無い声は入らない", True)
@@ -314,12 +312,6 @@ c, q = sw([{"今の文": "だから、最初の方だけ見ます。", "新し�
 c, q = sw([{"今の文": "台本に無い文", "新しい文": "あ"}], {"中身": "だめ"}, "入れる所が無い直しは入れない", "薬機法と中身"); ok("台本は変わらない", c["lines"][2]["text"] == L[2][0])
 c, q = sw([{"今の文": "だから、最初の方だけ見ます。", "新しい文": "これでシミが消えます。"}], {"中身": "だめ"}, "言い換えが使えない言葉なら入れない", "薬機法と中身"); ok("使えない言葉は台本に入らない", c["lines"][2]["text"] == L[2][0])
 c, q = sw([{"今の文": "だから、最初の方だけ見ます。", "新しい文": "これでシミが消えます。"}, {"今の文": "今夜、1本だけ見てください。", "新しい文": "今夜、化粧水を1本、裏返して見てください。"}], {"中身": "だめ"}, "使えない直しが1つあっても、ほかの直しは入れて進む", "声"); ok("良い直しだけが台本に入り、使えない方は元のまま", [y["text"] for y in c["lines"]][2:4] == [L[2][0], "今夜、化粧水を1本、裏返して見てください。"] and any("入らなかった直しがある" in y for y in q["note"]))
-_r = T + "/mae"; [os.makedirs(f"{_r}/{n}") for n in ("1_blog", "2_song", "3_blog", "4_blog")]
-for n, sc in (("1_blog", [dict(type="show", cut="塗る")]), ("2_song", [dict(type="show", cut="泡で洗う")]), ("3_blog", [dict(type="show", cut="手に取る"), dict(type="show", cut="しくみ", do="粒"), dict(type="narrator", shot="顔の寄り")])):
-    json.dump({"lines": [{"text": "あ", "scene": y} for y in sc]}, open(f"{_r}/{n}/script.json", "w")); open(f"{_r}/{n}/final.mp4", "w").write("x")
-ok("前の動画で使った場面が分かる（歌と、しくみは数えない）", _last(_r + "/4_blog") == ({"手に取る"}, {"顔の寄り"}) and _last(_r + "/1_blog") == (set(), set()))
-review.last = lambda f: _last(_r + "/4_blog"); _j = J(run.new("blog", "x")); _c = lambda cut, shot: " ".join(_j.pics({"lines": [{"text": "あ", "scene": dict(type="show", cut=cut, board=[])}, {"text": "い", "scene": dict(type="narrator", shot=shot, show="うなずく")}]}))
-ok("前の動画と同じ場面は止まり、違う場面は通る", "前の動画と同じ" in _c("手に取る", "人の引き") and "前の動画と同じ" not in _c("塗る", "人の引き")); review.last = lambda f: (set(), set())
 for kd, u, want in [("blog", "https://visis.jp/blogs/visis-de-beauty/x", "blog"), ("skinbook", "https://visis.jp/pages/skin-book-53", "skinbook"), ("skinbook", "https://visis.jp/blogs/visis-skin-book/ch7", "skinbook"), ("talk", "https://visis.jp/blogs/visis-skin-book/ch7", "skinbook"), ("talk", "https://visis.jp/blogs/visis-de-beauty/x", "blog"), ("talk", "https://visis.jp/", "home"), ("song", "https://visis.jp/pages/visis-natural-skin-revitalization-method", "home")]:
     ok(f"終わりの案内 {kd} {u[16:40]} → {want}", J(run.new(kd, u)).where() == want)
 c = json.load(open(d + "/script.json")); ok("終わりに声で案内する", c["lines"][-1]["text"] == run.GO["blog"][0] and [x["text"] for x in c["lines"]].count(run.GO["blog"][0]) == 1)
@@ -374,7 +366,7 @@ a_, b_ = align.song_times("x", ["ああ", "いい", "うう", "ええ"]); ok(f"�
 align.char_times, v6_heard.lines_at, sys.modules["common"].load_audio = _ct, _la, _ld
 settings.put("kinds", "blog,song"); settings.put("character", "20代の女性", "song"); ok("歌の設定に、声と音楽は聞かない", not settings.missing(settings.load(), "before"))
 SL = ["成分表は、飾りじゃない", "多い順だと、誰も知らない", "小さい字でも、怖くない", "前の方だけ、見ればいい", "裏に返して、読んでいく", "一番前は、水が続く", "後ろに行けば、量が引く", "その次に来る、長い名", "買う前に見る、裏の文字", "肌の答えは、そこにある", "順番だけで、中身が分かる", "迷った時は、裏を見る"]
-SC = {"1": dict(type="show", cut="手に取る"), "3": dict(type="sing", shot="人の引き", show="夜の部屋で歌う"), "5": dict(type="show", cut="塗る"), "7": dict(type="sing", shot="顔の寄り", show="朝の庭で歌う"), "9": dict(type="show", cut="水で流す"), "11": dict(type="show", cut="泡で洗う")}
+SC = {"1": dict(type="show", cut="手元", do="棚の白い容器を1本、手が取っている"), "3": dict(type="sing", shot="人の引き", show="夜の部屋で歌う"), "5": dict(type="show", cut="手元", do="手の甲に、指で化粧水をのばしている"), "7": dict(type="sing", shot="顔の寄り", show="朝の庭で歌う"), "9": dict(type="show", cut="手元", do="腕の上を、水がさらさら流れている"), "11": dict(type="show", cut="手元", do="両手の上で、白い泡をころがしている")}
 sg = run.new("song", S); J(sg).go(); _t0 = open(sg + "/task_script.txt").read(); ok("悪く言う時の言い方は、話す動画と歌で同じ1文", run.WARUI in _t0 and run.WARUI in open(d + "/task_script.txt").read()); ok("ラップと言われていなければ、ラップの決まりは出ない", "ラップ" not in _t0); ok("歌の台本の頼みは、歌詞だけで、図も絵も頼まない", "書くのは歌詞だけ" in _t0 and "友だちに話すように" not in _t0 and "figs.jpg" not in _t0)
 SL2 = ["成分表の字は、小さくて見ない", "箱の表だけ、眺めて買いたい", "裏に書いてる、名前は固い", "読まずに塗れば、中身は見えない", "並びの順番が、量を教える", "多い物から、前に見える", "後ろの方ほど、わずかに添える", "知ってる人だけ、違いを数える", "順番ひとつで、答えが分かる", "名前を追うより、量で分かる", "箱を裏返せば、すぐに見つかる", "選ぶ目が育ち、毎日が変わる"]
 def songscript(ls, *more): script(sg, [(x, None) for x in ls], title="PR 成分表の歌"); c = json.load(open(sg + "/script.json")); [c.pop(k, 0) for k in ("hooks", "head", "lines")]; c["drafts"] = [{"story": ["a", "b", "c"], "lines": [{"text": x, "from": f"歌の文その{i}です。"} for i, x in enumerate(q)]} for q in (ls, *more)]; json.dump(c, open(sg + "/script.json", "w"), ensure_ascii=False)
@@ -412,6 +404,7 @@ ok("使用者が1行だけ直したら、その行だけを見る", name(_z) == 
 _r = json.load(open(_z + "/review_yakki.json")); _r["印"] = _q["印"]; _r["一番良い案"] = "1"; _r["見た担当"] = "別の担当"; _r["1行ずつ"] = {"3": {**_r["1行ずつ"]["3"], "行": _t[2]}}; json.dump(_r, open(_z + "/review_yakki.json", "w"), ensure_ascii=False); J(_z).go()
 ok("直した行が合格なら、もう聞かずに曲へ進む", name(_z) == "声" and os.path.exists(_z + "/suno.txt") and "誰も見ない" in open(_z + "/suno.txt").read() and not st(_z).get("okd")); ok("行の番号が違えば、直さない", "直せない" in _ln("13=あ")); shutil.rmtree(_z)
 ok("歌詞は、使用者が「いいよ」と言うまで、曲を頼まない", name(sg) == "声" and not os.path.exists(sg + "/suno.txt")); subprocess.run([sys.executable, K + "/run.py", "lyric", sg], capture_output=True)
+_gv = run.Job(sg); ok("長い頼みの文は、画面に出さずにファイルに置く", "秘密の文" not in _gv.give("x", "秘密の文") + _gv.give("review_x", "秘密の文", see=True) and "秘密の文" in open(sg + "/task_x.txt").read() and "task_review_x.txt" in _gv.give("review_x", "秘密の文", see=True)); os.remove(sg + "/task_x.txt"); os.remove(sg + "/task_review_x.txt")
 ok("道具の出力は、命令でなく「使用者に聞く」の形にそろえる（安全チェックで止まらない）", not re.search("使用者に(、|伝える|こう)|そのまま見せる", open(K + "/run.py", encoding="utf-8").read()))
 ok("歌詞ができたら、曲を待つ（" + name(sg) + "）", name(sg) == "声" and os.path.exists(sg + "/suno.txt") and [len(x.split("\n")) for x in open(sg + "/suno.txt").read().split("\n\n")] == [5, 5, 5] and "[Chorus]" in open(sg + "/suno.txt").read())
 _tt = np.arange(48000 * 50) / 48000; _x = (.1 + .3 * (np.sin(_tt * 2) > 0)) * np.sin(_tt * 2 * np.pi * (300 + 40 * np.sin(_tt * 5))); _sf.write(sg + "/song.wav", _x, 48000)
@@ -472,9 +465,9 @@ def st(*a):
     return b.getvalue()
 ok("使う人の言い方から、種類が分かる", [settings.kind_of(w) for w in ("歌の動画を作って", "音楽", "肌図鑑の動画を作って", "ブログの動画", "blog", "こんにちは")] == ["song", "song", "skinbook", "blog", "blog", None])
 ok("種類を言わない時は、種類を聞く", "どの動画を作りますか" in st() and "どの動画を作りますか" in st("こんにちは"))
-ok("「歌」だけで始まり、足りない設定を1つだけ聞く", "紹介コード" in st("歌の動画を作って") and settings.load()["kinds"] == ["song"])
-for _k, _v in dict(ref="A1B2C3", color_text="#FFFFFF", color_now="#FFE600", look="模型", back="白と木", card_word="今日から").items(): settings.put(_k, _v)
-ok("歌には、声を聞かない", "song" in st("歌") and "声を選んで" not in st("歌")); settings.put("character", "40代の女性", "歌")
+_q1 = st("歌の動画を作って"); ok("最初に聞くのは、紹介コード、出る人、背景の3つだけで、1回でまとめて聞く", all(w in _q1 for w in ("紹介コード", "出る人", "背景", "song.character=答え", "1. ", "3. ")) and "4. " not in _q1 and not re.search("テロップ|一言|音楽を|声を", _q1) and settings.load()["kinds"] == ["song"])
+for _k, _v in dict(ref="A1B2C3", back="白と木").items(): settings.put(_k, _v)
+settings.put("character", "40代の女性", "歌"); ok("聞かない設定は、決めてある物が入り、言われたら変わる", settings.load()["card_word"] == "肌のこと、知ろう" and settings.load()["color_now"] == "#FFE600" and not settings.put("color_now", "#00FFAA") and settings.load()["color_now"] == "#00FFAA")
 _at = "<feed><title>x</title>" + "".join(f'<entry><link rel="alternate" type="text/html" href="https://visis.jp/blogs/visis-de-beauty/a{i}"/><title>話{i}</title></entry>' for i in range(5)) + "</feed>"
 _ur.urlopen = lambda *a, **k: io.BytesIO(_at.encode()); _o = st("歌"); ok("設定がそろうと、記事を3つ出す。歌は Suno の事を先に伝える", _o.count("/visis-de-beauty/a") == 3 and "Suno" in _o and "Suno" not in st("歌", "x").split("どの話")[1])
 ok("言った言葉の記事だけを出す", st("歌", "話4").count("/visis-de-beauty/a") == 1 and "/a4" in st("歌", "話4"))
