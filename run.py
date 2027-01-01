@@ -250,7 +250,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         if self.k != "song" or not c.get("drafts"):
             if not c.get("lines"):
                 raise Bad("drafts に、歌詞を3案書く")
-            return self.one(loose)
+            return self.one(loose or bool(self.s.get("okd")))    # 使用者が直した行は、韻や長さでは止めない
         loose = loose or len(self.s["fix"].get("台本のチェック", [])) >= 2
         base, ok, ng = {k: v for k, v in c.items() if k not in ("drafts", "lines", "story")}, [], []
         for i, d in enumerate(c["drafts"], 1):
@@ -450,7 +450,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 self.s.setdefault("note", []).append("台本: " + " / ".join(bad)); self.pick(f)
                 return self.keep("台本", ["script.json"])
         self.look("yakki", [f], ["元の記事か章の文", "足したエビデンス"], also=[figs.mark(self.d, jload(f)["lines"])] if figs.count(self.d) else [])
-        self.pick(f)
+        self.pick(f); self.s.pop("okd", None)
         self.keep("台本", ["script.json"])
 
     def pick(self, f):
@@ -472,8 +472,10 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         if self.k == "song":
             if not os.path.exists(self.p("voice.wav")):
                 L, src = [x["text"] for x in jload(self.p("script.json"))["lines"]], next(iter(sorted(glob.glob(self.p("song.*")))), None)
+                if self.s.pop("yes", None):
+                    self.s["lyric"] = sha(self.p("script.json"))
                 if self.s.get("lyric") != sha(self.p("script.json")):
-                    raise Wait("使用者に、この歌詞をそのまま見せる。" + (f"見る担当が気になった所も、短く伝える：{w}。" if (w := " ".join(x for x in self.s.get("note", []) if x.startswith("薬機法と中身"))) else "") + "直したい所があれば、" + self.p("script.json") + " の text だけを直して go（検査からやり直す）。「いいよ」と言われたら " + f"{sys.executable} {os.path.join(HERE, 'run.py')} lyric {self.d}\n" + "\n".join(L))
+                    raise Wait("使用者に、この歌詞をそのまま見せる。" + (f"見る担当が気になった所も、短く伝える：{w}。" if (w := " ".join(x for x in self.s.get("note", []) if x.startswith("薬機法と中身"))) else "") + f"「いいよ」と言われたら {sys.executable} {os.path.join(HERE, 'run.py')} lyric {self.d}。「ここだけ直して」と言われたら、後ろに 行の番号=新しい文 を付ける（例：5=新しい文。直した行だけを見る）\n" + "\n".join(L))
                 if not src:
                     import v6_heard
                     open(self.p("suno.txt"), "w", encoding="utf-8").write("\n\n".join(f"[{k}]\n" + "\n".join(v6_heard.say(t) for t in L[i:i + 4]) for i, k in ((0, "Verse"), (4, "Verse"), (8, "Chorus"))))
@@ -855,6 +857,20 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
               "チェック3": [self.p("final.mp4")], "チェック1": [self.p("voice.wav"), self.p("subs.json")]}.get(name, [])
         return "".join(sha(f) for f in fs if f and os.path.exists(f))
 
+    def lyric_ok(self, edits):
+        """使用者が歌詞に「いいよ」と言った。直す行があれば入れて、その行だけを検査する（合格した行まで別の担当が見直すと、そのたびに違う答えになる。1月2日）"""
+        f = self.p("script.json")
+        if edits:
+            c = jload(f); no = {int(k): v.strip() for k, _, v in (x.partition("=") for x in edits) if k.isdigit() and v.strip()}
+            if c.get("drafts") or len(no) != len(edits) or not all(1 <= k <= len(c["lines"]) for k in no) or os.path.exists(self.p("voice.wav")):
+                return self.end("直せない。案が1つに決まった後、曲ができる前に、行の番号=新しい文 で書く", 1)
+            had = self.s.get("okd"); self.s["okd"] = [x["text"] for i, x in enumerate(c["lines"], 1) if i not in no and (had is None or x["text"] in had)]
+            for k, v in no.items():
+                c["lines"][k - 1]["text"] = v
+            jsave(c, f); self.s["fix"] = {}; self.s.pop("stop", None); self.s["at"] = STAGES.index("台本のチェック")
+        self.s["yes"] = True; jsave(self.s, self.sp)
+        return self.go()
+
     def rescene(self):
         """歌の場面を変える（使用者が「直して」と言った時）。song_scenes.json を直してから動かす。変わった場面の絵だけ作り直し、ほかの絵と曲は使い回す"""
         if self.k != "song" or "声" not in self.s["ok"]:
@@ -988,7 +1004,7 @@ if __name__ == "__main__":
             time.sleep(2)
         print("見る担当の答えがまだ。同じ命令をもう一度: " + " ".join([sys.executable, *sys.argv])); sys.exit(0)
     if a[0] == "lyric":                                          # 使用者が、歌詞に「いいよ」と言った時だけ
-        held = lock(a[1]); j = Job(a[1]); j.s["lyric"] = sha(j.p("script.json")); sys.exit(j.go())
+        held = lock(a[1]); sys.exit(Job(a[1]).lyric_ok(a[2:]))
     if a[0] == "again":
         sys.exit(Job(a[1]).again())
     if a[0] in ("put", "place"):                                            # できた絵や動く絵を、番号=場所 で受け取り、置き場へ写して、次の段へ進む
