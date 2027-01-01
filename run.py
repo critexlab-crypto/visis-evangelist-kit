@@ -6,6 +6,7 @@ python run.py go フォルダ                                 できる所まで
 進める役は、出た段の仕事を自分でする。「見る担当1人に頼む」と出た時だけ、新しい担当を1人立てる。
 python run.py mite フォルダ                               下見（作った担当が、出す前に自分で使う）
 python run.py again フォルダ                              止まった所から続ける（使用者が「続けて」と言った時。1本に1回だけ）
+python run.py more フォルダ                               動く絵が6本に届いた後、使用者が「続けて」と言った時
 python run.py rescene フォルダ                            歌の場面を変える（使用者が「直して」と言った時。先に song_scenes.json を直す）
 python run.py place フォルダ stills 1=場所 ...               絵を作る担当が、できた絵を置く（次の段へは進まない）
 python run.py put フォルダ stills 1=場所 2=場所 ...         できた絵（動く絵は clips）を渡して、次の段まで進む
@@ -645,7 +646,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             still = folder == "stills"
             if still and not os.path.exists(self.p("base.png")) and settings.cast(self.k):   # いつも同じ人にする
                 shutil.copyfile(settings.cast(self.k), self.p("base.png"))
-            no = no if still else no[:PICS]                      # 7本目からは、six() が止まった絵を動かす
+            no = no if still else self.left(no)
             pick = [o for chat in jload(self.p("orders.json")) for o in chat if o["no"] in no]
             body = "\n".join(f"場面{o['no']:02d} → {self.p(folder, '%02d' % o['no'])}.{'png' if still else 'mp4'}" + ("" if still else f"（{min(o['sec'] + .3, CLIP_MAX):.1f}秒より長く。もとの絵: {self.p('stills', '%02d' % o['no'])}.*）") + (f"（見本に渡す絵 images: {self.p('figs', 'cut_%02d.png' % o['no'])}）" if still and o.get("fig") else "") + f"\n  {o['still'].replace(prompts.BASE + prompts.LOW + prompts.WORLD, '') if still else o['motion'].replace(prompts.STILL, '')}" for o in pick)
             ref = f"出る人の基準の絵: {self.p('base.png')}（無ければ先に1枚作ってここに置き、全部の場面で見本に使う）。" if still else f"動画の道具は、1回の返事で全部同時に呼ぶ（1回の頼みで6本まで）。その同じ返事の中で、続けてこれも動かして待つ: {sys.executable} {os.path.join(HERE, 'run.py')} nap 100\n"
@@ -693,17 +694,24 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         if bad:
             self.ruling("\n".join(bad))
 
-    def six(self):
-        """動画の道具は1回の頼みで6本まで。もう6本使った後の作り直しは、合格した止まった絵にプログラムがゆっくり寄る（道具の上限で止まらない）"""
-        sc, fs = jload(self.p("scenes.json")), self.files("clips")
-        used = len(glob.glob(self.p("clips", "old_*"))) + sum(1 for s, f in zip(sc, fs) if f and s["type"] not in NOAI)
-        for i, (s, f, im) in enumerate(zip(sc, fs, self.files("stills"))):
-            if not f and im and s["type"] not in NOAI and used >= PICS:
-                photo.move(photo.fill(im), s["end"] - s["start"], self.p("clips", f"{i + 1:02d}.mp4"))
-                self.s.setdefault("note", []).append(f"場面{i + 1}: 動く絵が6本を超えるので、止まった絵にゆっくり寄る形にした")
+    def used(self):
+        """今までに作った動く絵の数（作り直して外した物も入れる）。プログラムが動かす場面は数えない"""
+        return len(glob.glob(self.p("clips", "old_*"))) + sum(1 for s, f in zip(jload(self.p("scenes.json")), self.files("clips")) if f and s["type"] not in NOAI)
+
+    def left(self, no):
+        """動画の道具は、使用者の1回の頼みで6本まで。残りの分だけ頼む。足りない時は、使用者の「続けて」を待つ（新しい頼みになり、また6本作れる）"""
+        n = PICS - (self.used() - self.s.get("used0", 0))
+        if n < min(len(no), PICS):
+            raise Wait(f"[使用者に聞く]\n動く絵は1回の頼みで6本までなので、残り{len(no)}本はまだ作らない。使用者にこの1行だけを言って、返事を待つ: 「動く絵があと{len(no)}本です。『続けて』と言ってください」\n「続けて」と言われたら、これを動かす: {sys.executable} {os.path.join(HERE, 'run.py')} more {self.d}")
+        return no[:n]
+
+    def more(self):
+        """使用者が「続けて」と言った後。新しい頼みなので、6本を数え直す"""
+        self.s["used0"] = self.used()
+        return self.go()
 
     def st_動く絵(self):
-        self.six(); im = None
+        im = None
         for i, (s, f) in enumerate(zip(jload(self.p("scenes.json")), self.files("stills")), 1):
             im = f or im
             if s["type"] == "panel" and im and not os.path.exists(self.p("clips", f"{i:02d}.mp4")):
@@ -830,8 +838,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             return self.end("歌の動画で、曲ができた後だけ使える", 1)
         c = jload(self.p("script.json")); c["lines"] = [{k: v for k, v in x.items() if k not in ("scene", "same")} for x in c["lines"]]; jsave(c, self.p("script.json"))
         self.s["script"] = self.s["lyric"] = sha(self.p("script.json")); self.s["fix"] = {}
-        for p in glob.glob(self.p("clips", "old_*")):            # 新しい頼みなので、動く絵の6本は数え直す
-            os.replace(p, self.p("clips", "past_" + str(time.time_ns()) + "_" + os.path.basename(p)))
+        self.s["used0"] = self.used()                            # 新しい頼みなので、動く絵の6本は数え直す
         for k in ("soft", "stop", "again"):
             self.s.pop(k, None)
         self.s["at"] = STAGES.index("テロップ")
@@ -932,6 +939,8 @@ if __name__ == "__main__":
         if a[0] == "place":                                      # 絵を作る担当が使う。置くだけで、次の段へは進まない
             print("置いた。「できた」とだけ返す"); sys.exit(0)
         sys.exit(j.go())
+    if a[0] == "more":
+        held = lock(a[1]); sys.exit(Job(a[1]).more())
     if a[0] == "recast":
         held = lock(a[1]); sys.exit(Job(a[1]).recast())
     if a[0] == "rescene":
