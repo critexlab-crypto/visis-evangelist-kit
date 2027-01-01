@@ -55,3 +55,24 @@ def chunks(line):
             if best[j] is None or c < best[j][0]:
                 best[j] = (c, best[i][1] + [[u[0] for u in units[i:j]]])
     return best[n][1]
+
+
+def names(text):
+    """1字の漢字で、人の名前の読みもある言葉（章＝しょう／あきら、光、学、力）だけを、名前でない読みのかなにする（1月2日：辞書が「章」を「あきら」と読み、正しかった声を録り直して間違いにした）。言葉の表は作らず、辞書で調べる"""
+    import pyopenjtalk
+    d, out, at = _t.sys_dic, [], 0
+    for x in pyopenjtalk.run_frontend(text):
+        w = x["string"]; i = text.find(w, at)
+        if not 0 <= i <= at + 8:                                 # 数字などは、辞書が字を書き換えるので、見つからない事がある
+            continue
+        at = i + len(w); name = x["pos_group2"] == "人名"
+        if len(w) != 1 or not "一" <= w <= "龥" or x["pos"] != "名詞" or not name and x["pos_group1"] not in ("一般", "非自立", "接尾", "副詞可能"):
+            continue
+        e = [(e[4], *d.lookup_extra(e[0])) for e in d.lookup(w.encode(), _t.matcher) if e[1] == w]
+        plain = [k for k in sorted(e) if "固有名詞" not in k[1]]
+        r = x["read"] if not name else plain[0][5] if plain else None
+        if r and any("人名" in k[1] and k[5] != r for k in e):
+            out.append((i, "".join(chr(ord(c) - 96) if "ァ" <= c <= "ヶ" else c for c in r)))
+    for i, k in reversed(out):
+        text = text[:i] + k + text[i + 1:]
+    return text

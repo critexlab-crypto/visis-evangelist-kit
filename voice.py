@@ -20,11 +20,11 @@ def all_kana(text):
 
 
 def reading(text):
-    import re, pyopenjtalk
+    import re, pyopenjtalk, split
     for k in sorted(YOMI, key=len, reverse=True):
         text = text.replace(k, YOMI[k])
     # 小数点の数字と年は、かなで渡す。字のままだと「0.02」を毎回読み間違えた（12月31日に3通りで比べ、かなだけが間違い0）
-    return re.sub(r"\d+\.\d+[%％]?|\d{4}年代?", lambda m: pyopenjtalk.g2p(m.group(), kana=True), text)
+    return split.names(re.sub(r"\d+\.\d+[%％]?|\d{4}年代?", lambda m: pyopenjtalk.g2p(m.group(), kana=True), text))
 
 
 VOICES = json.load(open(os.path.join(HERE, "data", "voices.json"), encoding="utf-8"))

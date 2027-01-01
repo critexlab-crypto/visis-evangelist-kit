@@ -274,6 +274,11 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         if go and c.get("lines") and c["lines"][-1]["text"] != go:   # 「次に行く所」が最後に無ければ、足す
             c["lines"] = [x for x in c["lines"] if x["text"] != go] + [{"text": go, "from": "決まった終わりの文", "same": True, "key": GO[self.where()][1]}]
             jsave(c, self.p("script.json"))
+        if self.k != "song":                                     # 文の終わりの「。」は、プログラムが付ける。無いと、次の文とつながって声になる（1月2日）
+            for x in c.get("lines", []) + (c.get("hooks") or []):
+                if x.get("text") and x["text"][-1] not in "。？！?!":
+                    x["text"] += "。"
+            jsave(c, self.p("script.json"))
         if "PR" not in c.get("title", ""):                       # 題名のPRは、忘れたらプログラムが付ける
             c["title"] = "PR " + c.get("title", ""); jsave(c, self.p("script.json"))
         hooks = []
@@ -467,7 +472,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                     raise Wait("[使用者に聞く]\n「歌詞ができました。このまま曲にしてよいですか？直したい行は、番号で教えてください」\n" + "\n".join(f"{i}. {t}" for i, t in enumerate(L, 1)) + (f"\n見る担当が気になった所: {w}" if w else "") + f"\n返事の後: {sys.executable} {os.path.join(HERE, 'run.py')} lyric {self.d}（直す行がある時は、後ろに 5=新しい文 の形で付ける）")
                 if not src:
                     import v6_heard
-                    open(self.p("suno.txt"), "w", encoding="utf-8").write("\n\n".join(f"[{k}]\n" + "\n".join(v6_heard.say(t) for t in L[i:i + 4]) for i, k in ((0, "Verse"), (4, "Verse"), (8, "Chorus"))))
+                    open(self.p("suno.txt"), "w", encoding="utf-8").write("\n\n".join(f"[{k}]\n" + "\n".join(v6_heard.plain(t) for t in L[i:i + 4]) for i, k in ((0, "Verse"), (4, "Verse"), (8, "Chorus"))))
                     like = self.set().get("style") or "J-POP"; who = "" if re.search("男|女", like) else "男性の声、" if "男" in self.set().get("character", "") else "女性の声、"
                     raise Wait(f"""[使用者への伝言]（届いた曲の置き場: {self.p("song.mp3")}（wav なら song.wav）。置いたら go）
 曲を作ってください。1. Suno を開き、歌詞を自分で入れる形（Custom）にする。 2. 歌詞の所に、下の歌詞を貼る。 3. 曲の感じの所に「{who}{like}、はっきりした日本語、イントロなし、短い曲」と入れる（好きな感じに変えてよい）。 4. できた曲を聞いて、言葉がはっきり聞こえて、読み間違いが無い物を選び、ここに送る。PRに使うので、仕事で使ってよい契約（有料）の時に作った曲にする。
