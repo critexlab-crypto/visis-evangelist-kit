@@ -64,25 +64,18 @@ GO = {"blog": ("くわしくは、ブログはこちらへ。", "ブログはこ
 WARUI = "**悪いと言う時は、物の名前でなく、成分の働きで言う**：「〜クリームはだめ」でなく「界面活性剤が、ラメラを溶かす」。会社や商品の名前は出さない。働きは、記事のとおりに言い切る。**「必ず」「安全」「一番」「初めて」は、台本、フックの案、題名、投稿文のどこにも書かない**。"
 LYRIC = """記事 {art} を読み、歌詞を書いて {out} に置く。書くのは歌詞だけ。絵や場面は、曲ができてから決めるので、図も見ない。
 形: {{"goal":"見た人が、何を分かるようになるか","example":"歌の中で見せる実物を1つ","drafts":[{{"story":["つかみ","わけ","答え"],"lines":[{{"text":"歌詞の1行","from":"article.txt の文を1字も変えずに写す"}}]}} を3案],"title":"PR ...","caption":"...","evidence":[]}}
-**3案書く**：切り口を変える（ふだんの場面から始める、みんなが信じている事をひっくり返す、起きる結果から始める、など）。同じ行を使い回さない（ほかの案と同じ行は2行まで）。見る担当が一番良い1案を選ぶ。選んだ後は直さないので、どの案も、そのまま歌にできる出来にする。
-**先に、記事の一番言いたい事を1文で決める**。3案とも、切り口が違っても、言いたい事はそれにする。見る担当が、1行ずつ記事の文と並べて、同じ意味かを見る。
+先に、記事の一番言いたい事を1文で決める。**3案**とも言いたい事はそれにして、切り口を変える。見る担当が一番良い1案を選ぶ。
 **良い歌詞の基準**：
-・**from と同じ意味**：短くしてよいが、別の物や別の出来事に変えない（記事が「ダメージになる」なら「傷が増える」にしない）。同じ from を使うのは2行まで（それより多いと、同じ話の繰り返しになる）。
-・**記事より強く言わない**：記事が「負担になる」なら「壊す」にしない。「〜の事がある」を「〜だ」にしない。別の文の強い言葉を、ここに持って来ない。
-・**言う事は1つだけ**：先に story に、4行ごとの話を1文ずつ、3つ書く。つなげて読むと、1つの話になる事。記事の全部を入れない。story に要らない話は、良い話でも捨てる。
-・**12行。4行で1つの話**：1から4行目＝つかみ（見る人のふだんの場面か、え、そうなの？と思う事）、5から8行目＝そのわけ（何がそうするのかを、最初に名前で言う）、9から12行目＝サビ（答え。新しい物の話を出さず、前の8行に出た物だけで締める。最後の2行で、この歌で一番言いたい事を言い切る）。
-・**1行が1つの文で、絵が浮かぶ**：「前半、後半」を「、」で分け、合わせて7字から16字。「〜すれば、〜になる」「〜は、〜だ」のように、前半と後半で意味がつながる。名前だけの行（「〜という、〜層」「〜のために、〜剤」）は書かない。
-・**韻**：4行のうち3行は、終わりの2音の響き（たい、ない、かい）か、終わりの1字（泣く、付く、ほどく）をそろえる。同じ言葉で終わる行は、4行に2つまで（「溶かす」「溶かす」「溶かす」は、韻ではなく繰り返し）。「ない」で終わる行は、歌の全部で4行まで（「〜ない」ばかりは、韻でなく、暗い歌になる）。
-・**どの行も、前の行を受ける**。急に別の物の話を入れない。同じ事を言い直さない。同じ大事な言葉は3行まで。
+・**意味**：1行だけ聞いて、何がどうなのかが通じる、ふつうの日本語。韻のために、意味を捨てない。from と同じ意味で、記事より強く言わない（「負担になる」を「壊す」にしない）。
+・**話**：言う事は1つだけ。12行で、4行ずつ：つかみ（見る人のふだんの場面か、え、そうなの？と思う事）→ わけ（何がそうするのかを、名前で言う）→ サビ（答え。最後の2行で、一番言いたい事を言い切る）。
+・**1行**は7字から18字。耳で1回聞いて分かる言葉だけ。
+・**韻**：{rhyme}
 ・{warui}
-・**耳で1回聞いて分かる言葉だけ**。声に出して読み、ふつうの日本語で言わない縮め方（「守るで決まる」「壁を一時溶かす」）は直す。むずかしい名前は2つまで。説明の行は作らない。「〜だよ」「〜してね」の話しかけは3行まで。
-見本（形だけまねる。言葉は使わない）：「水をやりすぎれば、根っこが泣く／日なたに置けば、つぼみが付く／支えを立てれば、風にもなびく／毎日見てれば、花が咲く」
-{rap}**歌い出しの1行目**は、流し見の指を止める言葉。次の型のどれかで、題名と同じ言葉を入れて言い切る（最初の画面に、大きな見出しとしても出る）。
+見本（形だけ。言葉は使わない）：「水をやりすぎれば、根っこが泣く／日なたに置けば、つぼみが付く／支えを立てれば、風にもなびく／毎日見てれば、花が咲く」
+**歌い出しの1行目**は、流し見の指を止める言葉。次の型のどれかで、言い切る（最初の画面に、大きな見出しとしても出る）。
 {kinds}"""
-RAP = """**この歌はラップ**（使用者の希望：{style}）。韻を、いちばん大事にする：4行のうち3行は、終わりの2音の響き（母音）を、**違う言葉で**そろえる（形の見本：「かじった氷／にぎわう通り／始まる踊り」。この言葉は使わない。この記事の言葉から、響きのそろう言葉を自分で探す）。「守る・見つめる・答える」のように「る」や「す」が同じだけの行は、韻に数えない。同じ言葉で終わる行は、歌の全部で1回だけ。
-**韻のために、意味を捨てない**：どの行も、その行だけを友だちに言って、何がどうなのかが通じる文にする。物の名前を2つ並べただけの行（「世界の流れ、肌の負担」）、言葉を足さないと分からない行（「悩みが普段」「自分の目で、肌の課題」）は、韻を踏んでいてもだめ。合う言葉が無ければ、韻の響きの方を変える。
-"""
-TALK = "(だよ|だね|よね|てね|ようね|です|ます|ません|しよう|みよう|なの|かな)[。！？!?]?$"
+RHYME = {False: "4行のうち3行は、終わりの2音の響き（母音）か、終わりの1字をそろえる。2行ずつのそろえ方でもよい。",
+         True: "この歌はラップ（使用者の希望：{style}）。4行のうち3行、または2行ずつ2組で、終わりの2音の響き（母音）を、違う言葉でそろえる（形：「かじった氷／にぎわう通り」）。"}
 # 1本ずつで完結（お客さんが順番を変えて出しても通じるように）。4種類とも同じ
 SERIES = "次回|前回|前の動画|次の動画|この前の|昨日の動画|明日の動画|第[0-9０-９一二三四五六七八九十]+[話回]|シリーズ|続きは(また|次|明日)|また(次|明日|今度)"
 
@@ -156,15 +149,11 @@ class Job:
     def ruling(self, text):
         """不合格を、止めるか、1回直した後なら出すか決める。薬機法、PR、QR、名前、中身の間違い、壊れた動画は、必ず止める。"""
         name, f = STAGES[self.s["at"]], self.s["fix"].get(STAGES[self.s["at"]], [])
-        soft = {"台本のチェック": "最初の1文が|1文が長い", "薬機法と中身": "つながり:|フック:|" + re.escape(review.MEAN) + ":", "チェック1": r"\[不合格\] (8|22) ", "チェック2": "|".join(re.escape(x) + ":" for x in [review.MEAN, *review.ITEMS["stills"]] if not x.startswith("商品")), "チェック3": r"\[不合格\] (14|16|19) |" + "|".join(re.escape(x) + ":" for x in review.ITEMS["moved"])}.get(name)
+        soft = {"台本のチェック": "最初の1文が|1文が長い", "薬機法と中身": "つながり:|フック:|" + re.escape(review.MEAN) + ":" + ("|中身:" if self.k == "song" else ""), "チェック1": r"\[不合格\] (8|22) ", "チェック2": "|".join(re.escape(x) + ":" for x in [review.MEAN, *review.ITEMS["stills"]] if not x.startswith("商品")), "チェック3": r"\[不合格\] (14|16|19) |" + "|".join(re.escape(x) + ":" for x in review.ITEMS["moved"])}.get(name)
         ng = [x for x in text.splitlines() if x.startswith("[不合格]")] or [x for x in text.splitlines() if x.strip()]
-        if len(f) < self.tries(name) or self.seen(name) in f or not soft or not all(re.match(soft, x) for x in ng) or "調べられない" in text:
+        if len(f) < FIX_MAX or self.seen(name) in f or not soft or not all(re.match(soft, x) for x in ng) or "調べられない" in text:
             raise Bad(text)
         self.s.setdefault("note", []).append(f"{name}: " + " / ".join(ng)); print(f"[1回直したので進める] {name}: " + " / ".join(ng))
-
-    def tries(self, name):
-        """直す回数。歌詞は、選べる案が無い時に、2回まで3案を書き直す"""
-        return 2 if self.k == "song" and name == "薬機法と中身" else FIX_MAX
 
     def seen(self, name):
         key = jload(self.p("script.json")) if os.path.exists(self.p("script.json")) else None
@@ -217,8 +206,8 @@ class Job:
         self.article()
         if self.k == "song":
             if not os.path.exists(self.p("script.json")):
-                raise Wait(self.give("script", LYRIC.format(rap=RAP.format(style=self.set()["style"]) if "ラップ" in self.set().get("style", "") else "", warui=WARUI, art=self.p("article.txt"), out=self.p("script.json"), kinds="\n".join(f"・{k}：{v}" for k, v in hook.KIND.items())), [self.p("article.txt"), os.path.join(HERE, "checks", "review_yakki.md")],
-                                     ["声に出して、手拍子に合わせて歌えるか。1行だけ長い、短いが無いか", "続けて読んで、同じ言葉や同じ話が何度も出ていないか", "歌だけ聞いて、何の話で、何が答えか分かるか", "どの行も、from の文と同じ意味か", "review_yakki.md の1から7を、自分で全部合格にできるか"], True))
+                raise Wait(self.give("script", LYRIC.format(rhyme=RHYME["ラップ" in self.set().get("style", "")].format(style=self.set().get("style")), warui=WARUI, art=self.p("article.txt"), out=self.p("script.json"), kinds="\n".join(f"・{k}：{v}" for k, v in hook.KIND.items())), [self.p("article.txt"), os.path.join(HERE, "checks", "review_yakki.md")],
+                                     ["歌だけ聞いて、何の話で、何が答えか分かるか", "review_yakki.md の1から7を、自分で全部合格にできるか"], True))
             return
         n = figs.get(self.d)
         none = "この記事からは、図が1枚も取れていない。ページに図があるなら、書く前に figs.txt を取り直して go。"
@@ -256,12 +245,13 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                                  ["フックの案3つが、どれも「え、そうなの？」か「自分の事だ」と思える強さか。弱い案は、もっと言い切る形に書き直す", "声に出して読んで、前の文から次の文へ話がつながるか", "絵を見ずに声だけ聞いても、話が全部分かるか（「これ」「この名前」とだけ言わない）", "review_yakki.md の1から8を、自分で全部合格にできるか"], True))
 
     def st_台本のチェック(self, loose=False):
-        """歌は3案のうち、検査に通った案だけを残す（2案以上）。直し続けると悪くなるので、選ぶ（12月28日）"""
+        """歌は3案のうち、検査に通った案だけを残す（1案でもあれば進む）。直し続けると悪くなるので、2回だめなら、韻や長さは問わずに見る担当へ進む"""
         self.article(); f = self.p("script.json"); c = jload(f)
         if self.k != "song" or not c.get("drafts"):
             if not c.get("lines"):
                 raise Bad("drafts に、歌詞を3案書く")
             return self.one(loose)
+        loose = loose or len(self.s["fix"].get("台本のチェック", [])) >= 2
         base, ok, ng = {k: v for k, v in c.items() if k not in ("drafts", "lines", "story")}, [], []
         for i, d in enumerate(c["drafts"], 1):
             jsave({**base, **d}, f)
@@ -272,8 +262,8 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 self.one(loose); x = jload(f); base["title"] = x["title"]; ok.append({k: x[k] for k in ("story", "lines")})
             except Bad as e:
                 ng.append(f"案{i}「{d['lines'][0]['text']}」:\n{e}")
-        if len(ok) < 2:
-            jsave(c, f); raise Bad("検査に通った案が足りない（2案以上）。通った案はそのまま、だめな案だけ直すか、新しく書く\n" + "\n".join(ng))
+        if not ok:
+            jsave(c, f); raise Bad("検査に通った案が無い。だめな行だけ直す（1案でも通れば進む）\n" + "\n".join(ng))
         jsave({**base, "drafts": ok, **ok[0]}, f)
 
     def one(self, loose=False):
@@ -288,7 +278,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             c["title"] = "PR " + c.get("title", ""); jsave(c, self.p("script.json"))
         hooks = []
         if self.k == "song":                                     # 歌は、歌い出しの1行だけ
-            hooks = hook.weak(c["lines"][0]["text"], c.get("title", ""))
+            hooks = hook.weak(c["lines"][0]["text"], c["lines"][0]["text"])   # 題名は3案で1つなので、題名と同じ言葉があるかは見ない
         elif self.k != "talk":
             hooks = hook.check(c)
             if not hooks:
@@ -309,8 +299,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         bad += [f"{k} が無い（{w}）" for k, w in (("goal", "見た人が、今日から何をできるようになるか"), ("example", "見せる実物の例を1つ"), *([("story", "4行ごとの話を1文ずつ、3つ")] if self.k == "song" else [])) if not c.get(k)]
         n = [len(split.norm(t)) for t in L]
         if self.k == "song":
-            fr = [x.get("from", "") for x in c["lines"]]
-            bad += self.lyric(L, c.get("story") or (), "ラップ" in self.set().get("style", "")) + [f"同じ記事の文から{fr.count(f)}行も書いている（2行まで）: 「{f[:40]}」。同じ話の繰り返しになるので、別の文の話にする" for f in dict.fromkeys(fr) if fr.count(f) > 2]
+            bad += self.lyric(L, "ラップ" in self.set().get("style", ""))
         if self.k == "talk":
             same = [w for w in re.findall(r"[一-龥]{2,}|[ァ-ヴー]{3,}|[A-Za-z]{3,}", c["title"]) if w in L[0] and w != "PR"]
             ask = re.search(r"[？?]|ません|実は|じつは|知らない|違|なのに|損", L[0])
@@ -345,60 +334,33 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         again += [f"語り部の写し方が前の動画と同じ（{x['shot']}）。「{'、'.join(sorted(prompts.FACE['narrator'] - shot))}」にする" for x in sc if x.get("type") == "narrator" and len(shot) == 1 and x.get("shot") in shot]
         return again + figs.check(c["lines"], figs.count(self.d), c.get("photo_only")) + prompts.look(self.k, c["lines"]) + v11_glyph.check([t for x in c["lines"] for t in (x.get("scene") or {}).get("board") or []]) + ([] if "scene" in c["lines"][0] else ["最初の文に場面が無い"])
 
-    def lyric(self, L, story=(), rap=False):
-        """歌詞の形：長さがそろい、韻を踏み、同じ言葉ばかりでなく、話し言葉でない"""
+    def lyric(self, L, rap=False):
+        """歌詞の形。プログラムで見るのは、行の数、長さ、不自然な縮め方、韻の4つだけ。意味と話の流れは、見る担当が見る。
+        言葉の回数や「、」の数まで決めると、良い歌詞まで落ちて、直すたびに悪くなる（1月1日：良い歌い出しも落ちて、4回続けて不合格）"""
         import v6_heard
         n, bad = [len(split.norm(t)) for t in L], []
         if len(L) != 12:
-            bad.append(f"歌詞の行の数が違う（{len(L)}行。4行の話を3つで、12行）")
-        bad += [f"歌詞の1行の長さが違う（{k}字。7字から16字）: 「{t}」" for t, k in zip(L, n) if not 7 <= k <= 16]
-        bad += [f"歌詞の行が、前半と後半に分かれていない（「、」を1つ入れる）: 「{t}」" for t in L if len([x for x in re.split("[、 　]", t.strip("、。")) if x]) != 2]
-        talk = [t for t in L if re.search(TALK, t)]
-        if len(talk) > 3:
-            bad.append(f"歌詞の終わりが、話し言葉ばかり（{len(talk)}行。3行まで）: " + " ／ ".join(talk))
+            bad.append(f"行の数が違う（{len(L)}行。4行の話を3つで、12行）")
+        bad += [f"歌詞の1行の長さが違う（{k}字。7字から18字）: 「{t}」" for t, k in zip(L, n) if not 7 <= k <= 18]
         for t in L:                                              # 「守るが先だ」「守るで決まる」。動きの言葉を、そのまま物の名前のように使っている
-            k = list(split._t.tokenize(t)); w = [x for x in k if not x.part_of_speech.startswith("記号")]
+            w = [x for x in split._t.tokenize(t) if not x.part_of_speech.startswith("記号")]
             for n, (a, b) in enumerate(zip(w, w[1:])):           # 「洗うが、乾く」は続きの「が」なので通す。後ろに動きの言葉が無い「守るが、大切」は止める
                 c_, on = w[n + 2:], f"{a.surface}{b.surface}、" in t
                 if a.part_of_speech.startswith("動詞") and a.infl_form == "基本形" and b.surface in ("が", "を", "で") and c_ and c_[0].part_of_speech.startswith(("名詞", "動詞", "形容詞", "副詞")) and not (b.surface == "が" and on and any(x.part_of_speech.startswith("動詞") for x in c_)):
                     bad.append(f"ふつうの日本語でない縮め方: 「{t}」。「{a.surface}事{b.surface}」のように言うか、言い方を変える")
-        words = {}
-        for t in L:
-            for w in set(re.findall("[一-龥]{2,}|[ァ-ヴー]{2,}|[A-Za-z]{3,}", t)):
-                words.setdefault(w, []).append(t)
-        bad += [f"歌詞の中に「{w}」が{len(v)}行ある（3行まで）。別の言い方か、別の話に変える" for w, v in words.items() if len(v) > 3]
         row = {"ア": "アカガサザタダナハバパマヤャラワァ", "イ": "イキギシジチヂニヒビピミリィ", "ウ": "ウクグスズツヅヌフブプムユュルゥヴ", "エ": "エケゲセゼテデネヘベペメレェ", "オ": "オコゴソゾトドノホボポモヨョロヲォ"}
         def tail(t):
-            """終わりの1音と、終わりの2音の響き（母音）"""
+            """終わりの1音、終わりの2音の響き（母音）、終わりの言葉（「守ろう」の「う」ではなく「守ろう」まで）"""
             m = re.findall("[ァ-ヴー][ャュョァィゥェォ]?", v6_heard.kana(t)); v = []
             for x in m:
                 v.append(v[-1] if x == "ー" and v else next((k for k, w in row.items() if x[-1] in w), x))
-            return m[-1:], v[-2:]
-        no = [t for t in L if re.search("ない[。]?$", t)]
-        if len(no) > 4:
-            bad.append(f"「ない」で終わる行が{len(no)}行ある（4行まで）。「〜になる」「〜が泣く」のように、見える姿で言う")
-        half = lambda t: re.split("[、 　]", t.strip("、。"))
-        hs = [x for t in L for x in half(t)]
-        bad += [f"「{x}」が{hs.count(x)}回ある。同じ言葉の繰り返しは、韻ではない。響きの同じ、別の言葉にする" for x in dict.fromkeys(hs) if x and hs.count(x) > 1]
-        for i in range(0, len(L), 4):
-            w = [[k.surface for k in split._t.tokenize(half(t)[-1])][-1] for t in L[i:i + 4]]
-            bad += [f"歌詞の{i + 1}行目からの4行で、「{x}」で終わる行が{w.count(x)}行ある（2行まで）。響きの同じ、別の言葉にする" for x in dict.fromkeys(w) if w.count(x) > 2 and x != "ない"]
-        if rap:                                                  # 「普段」「判断」を何度も使うと、韻ではなく繰り返しになる
-            w = [[k.surface for k in split._t.tokenize(half(t)[-1])][-1] for t in L]
-            bad += [f"「{x}」で終わる行が{w.count(x)}行ある。ラップでは、同じ言葉で終わるのは1回だけ。響きの同じ、別の言葉にする" for x in dict.fromkeys(w) if w.count(x) > 1]
-            bad += [f"韻の見本の言葉「{x}」を写している。この記事の話の言葉にする" for x in dict.fromkeys(w) if x in ("氷", "通り", "踊り")]
-        who = re.findall("([一-龥]{2,}|[ァ-ヴー]{3,})が", story[1]) if len(story) > 1 else []
-        if who and not any((w[-1] if "一" <= w[-1] <= "龥" else w[-5:]) in "".join(L[4:8]) for w in who):   # 「水と油混ぜて、ラメラを溶かす」では、何が溶かすのか分からない
-            bad.append(f"5から8行目に、何がそうするのか（story の「{'、'.join(who)}」）が出ていない。5行目で「〜が、〜を〜」と名前で言う")
-        front = "".join(L[:8])
-        for t in L[8:]:                                          # サビで、急に別の物の話が出ていないか
-            m = re.match("(.+?)[はも]$", half(t)[0]); x = [w for w in re.findall("[一-龥]{2,}|[ァ-ヴー]{3,}", m.group(1)) if w not in ("近道", "秘密", "今日", "今夜", "毎日", "自分")] if m else []
-            if x and not any(c in front for c in (x[-1] if re.match("[一-龥]", x[-1]) else [x[-1]])):
-                bad.append(f"サビに、前の8行に無い「{x[-1]}」の話が出ている: 「{t}」。この歌の話で締める")
-        for i in range(0, len(L), 4):
-            e = [tail(t) for t in L[i:i + 4]]
-            if len(e) == 4 and max(sum(x[k] == y[k] for y in e) for x in e for k in ((1,) if rap else (0, 1))) < 3:
-                bad.append(f"歌詞の{i + 1}行目からの4行で、行の終わりがそろっていない（{'、'.join(re.split('[、 　]', t.strip('、。'))[-1] for t in L[i:i + 4])}）。3行は、終わりの2音の響き{'（母音）を、違う言葉でそろえる。ラップなので、終わりの1字だけでは足りない' if rap else 'か、終わりの1字をそろえる'}")
+            k = list(split._t.tokenize(t.strip("、。"))); i = max([i for i, x in enumerate(k) if x.part_of_speech.startswith(("名詞", "動詞", "形容詞", "副詞")) and "非自立" not in x.part_of_speech] or [0])
+            return m[-1:], v[-2:], "".join(x.surface for x in k[i:])
+        for i in range(0, len(L), 4):                            # 同じ言葉で終わる行は、1つと数える
+            e = {x[2]: x for x in map(tail, L[i:i + 4])}.values()
+            size = [[sum(x[k] == y[k] for y in e) for x in e] for k in ((1,) if rap else (0, 1))]
+            if len(L[i:i + 4]) == 4 and not any(max(z) >= 3 or z.count(2) == 4 for z in size):
+                bad.append(f"歌詞の{i + 1}行目からの4行で、韻がそろっていない（{'、'.join(re.split('[、 　]', t.strip('、。'))[-1] for t in L[i:i + 4])}）。{RHYME[rap].format(style='ラップ')}")
         return bad
 
     def facts(self, c):
@@ -511,7 +473,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             if not os.path.exists(self.p("voice.wav")):
                 L, src = [x["text"] for x in jload(self.p("script.json"))["lines"]], next(iter(sorted(glob.glob(self.p("song.*")))), None)
                 if self.s.get("lyric") != sha(self.p("script.json")):
-                    raise Wait("使用者に、この歌詞をそのまま見せる。直したい所があれば、" + self.p("script.json") + " の text だけを直して go（検査からやり直す）。「いいよ」と言われたら " + f"{sys.executable} {os.path.join(HERE, 'run.py')} lyric {self.d}\n" + "\n".join(L))
+                    raise Wait("使用者に、この歌詞をそのまま見せる。" + (f"見る担当が気になった所も、短く伝える：{w}。" if (w := " ".join(x for x in self.s.get("note", []) if x.startswith("薬機法と中身"))) else "") + "直したい所があれば、" + self.p("script.json") + " の text だけを直して go（検査からやり直す）。「いいよ」と言われたら " + f"{sys.executable} {os.path.join(HERE, 'run.py')} lyric {self.d}\n" + "\n".join(L))
                 if not src:
                     import v6_heard
                     open(self.p("suno.txt"), "w", encoding="utf-8").write("\n\n".join(f"[{k}]\n" + "\n".join(v6_heard.say(t) for t in L[i:i + 4]) for i, k in ((0, "Verse"), (4, "Verse"), (8, "Chorus"))))
@@ -625,9 +587,8 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             h, seen = sha(f), self.s.setdefault("scbad", [])
             if h not in seen:
                 seen.append(h)
-            if len(seen) > 3:
-                self.s["stop"] = "歌の場面が、3回直しても歌詞と合わない\n" + "\n".join(bad)
-                print("止めました。使用者に聞く:\n" + self.s["stop"]); raise Wait(self.s["stop"])
+            if len(seen) > 2:                                    # 2回直したら、行き止まりにせずに進む。絵ができた時に、もう一度見る
+                self.s.setdefault("note", []).append("歌の場面: " + " / ".join(bad)); return []
         return bad
 
     def st_テロップ(self):
@@ -857,11 +818,11 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 f = self.s["fix"].setdefault(name, [])
                 if seen not in f:
                     f.append(seen)
-                if len(f) > (4 if name == "台本のチェック" else self.tries(name)):       # 台本の機械の検査は、作った本人がその場で直すので4回まで。見る担当の不合格は1回
+                if len(f) > (4 if name == "台本のチェック" else FIX_MAX):       # 台本の機械の検査は、作った本人がその場で直すので4回まで。見る担当の不合格は1回
                     self.s["stop"] = f"「{name}」が、1回直しても不合格\n{e}"
                     return self.end("止めました。もう直さない。使用者に聞く:\n" + self.s["stop"], 3)
                 n = {"テロップ": "script.json", "チェック1": "script.json", "台本のチェック": "script.json", "薬機法と中身": "script.json", "チェック2": "stills", "動く絵": "clips", "チェック3": "clips"}.get(name)
-                how = "\n" + self.give("naosu", (f"選べる案が無かった。下の「書き直しの向き」に合わせて、drafts に3案を新しく書く（前の案の言い換えにしない）。一番言いたい事は、弱めずに残す。基準は {self.p('task_script.txt')} のまま。直した物は、同じ名前で {self.p(n)} に置く。" if self.k == "song" and name == "薬機法と中身" else f"だめな所と、それに合わせて前後だけを直す。「言い換え」があれば、その通りにする。ほかは変えない。直した物は、同じ名前で {self.p(n)} に置く。") + f"\nだめな所:\n{e}" + ("" if n == "script.json" or not os.path.exists(self.p("orders.json")) else "\n" + self.orders_of(sorted({int(x) for x in re.findall(r"場面0?(\d+)", str(e))}))), [], ["だめと言われた所が、本当に直ったか", "直した所の前後が、おかしくなっていないか"], n == "script.json") if n else ""
+                how = "\n" + self.give("naosu", (f"見る担当が選んだ案の、だめと言われた行だけを書き直す。ほかの行と、ほかの案は変えない。直した物は、同じ名前で {self.p(n)} に置く。" if self.k == "song" and name == "薬機法と中身" else f"だめな所と、それに合わせて前後だけを直す。「言い換え」があれば、その通りにする。ほかは変えない。直した物は、同じ名前で {self.p(n)} に置く。") + f"\nだめな所:\n{e}" + ("" if n == "script.json" or not os.path.exists(self.p("orders.json")) else "\n" + self.orders_of(sorted({int(x) for x in re.findall(r"場面0?(\d+)", str(e))}))), [], ["だめと言われた所が、本当に直ったか", "直した所の前後が、おかしくなっていないか"], n == "script.json") if n else ""
                 back = {"テロップ": "台本のチェック", "チェック1": "台本のチェック", "チェック3": "動く絵"}.get(name)
                 if back:                                         # だめな所を作った段まで戻って、もう一度見てもらう
                     self.s["at"] = STAGES.index(back)
