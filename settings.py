@@ -27,6 +27,15 @@ os.environ["TMPDIR"] = TMP
 KINDS = {"blog": "ブログ", "skinbook": "肌図鑑", "song": "歌", "talk": "受け答え型"}
 MEDIA = {"instagram": ("インスタグラム", r"instagram\.com"), "threads": ("スレッズ", r"threads\.(net|com)"), "x": ("X", r"x\.com|twitter\.com"), "youtube": ("YouTube", r"youtube\.com|youtu\.be"), "tiktok": ("TikTok", r"tiktok\.com")}
 FILE = os.environ.get("VISIS_SETTINGS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "my-settings.json"))
+SAY = {"skinbook": "肌図鑑|図鑑", "song": "歌|音楽|曲|ソング", "talk": "受け答え|会話", "blog": "ブログ|記事"}   # 使う人の言い方
+
+
+def kind_of(word):
+    """「歌の動画を作って」のような言葉から、種類を決める。分からなければ None"""
+    w = str(word or "").strip()
+    return w if w in KINDS else next((k for k, p in SAY.items() if re.search(p, w)), None)
+
+
 # 項目, 種類ごとか, いつ, 聞く言葉, 決めなかった時
 ASK = [
     ("ref", False, "before", "あなたの紹介コードを教えてください。QRとURLに入ります。", None),
@@ -60,6 +69,7 @@ def cast(kind):
 
 def face(kind, src=None):
     """いつも出る人の絵を決める。src が無ければ、今の絵を外す（次の1本で新しく決まる）"""
+    kind = kind_of(kind) or kind
     if kind not in KINDS:
         raise ValueError(f"種類は {'、'.join(KINDS)} のどれかです")
     from PIL import Image
@@ -118,13 +128,13 @@ def check(key, v):
 
 
 def put(key, v, kind=None):
-    per = {a[0]: a[1] for a in ASK}
+    per = {a[0]: a[1] for a in ASK}; kind = kind_of(kind) or kind
     if key not in per:
         raise ValueError(f"知らない項目: {key}。使えるのは {'、'.join(per)}")
     if per[key] != bool(kind) and not (kind and key in EITHER) or (kind and kind not in KINDS):
         raise ValueError(f"{key} は" + ("種類も書きます。例: set " + key + " 値 blog" if per[key] else "種類を書きません"))
     if key == "kinds" and isinstance(v, str):
-        v = v.split(",")
+        v = [kind_of(x) or x for x in re.split("[,、]", v)]
     bad = check(key, v)
     if bad:
         raise ValueError(bad)

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """進める：動画を1本、決まった順番で作る。何度動かしてもよい。次にする事だけを出す。
 
+python run.py start 歌 [話の言葉 か 記事のURL]          使う人の一言から始める（歌、ブログ、肌図鑑、受け答え）。足りない設定と記事を、1つずつ聞く
 python run.py new 種類 記事のURL [--maker 担当の名前]   新しく始める
 python run.py go フォルダ                                 できる所まで進める
 進める役は、出た段の仕事を自分でする。「見る担当1人に頼む」と出た時だけ、新しい担当を1人立てる。
@@ -26,7 +27,7 @@ def guard(a):
             print("一式が置き場の物と違ったので、自動で取り直しました。続けます:\n" + "\n".join(bad), flush=True)
             sys.exit(subprocess.run([sys.executable, *sys.argv], env={**os.environ, "VISIS_FIXED": "1"}).returncode)
         return bad
-    if a[:1] == ["new"]:
+    if a[:1] == ["new"] or a[:1] == ["start"] and "http" in a[-1]:
         try:
             fix(True)
         except RuntimeError as e:
@@ -53,7 +54,7 @@ STAGES = ["設定", "フック", "台本", "台本のチェック", "薬機法�
 
 ME = "見る担当1人への頼み。自分1人で見る。\n"
 # 何も付けないと、exec は10秒で裏に回り、終わったかを見に行くたびに全部読み直す（12月25日の52章で14回）
-EXEC = "run.py を動かす時は、exec に yield_ms=300000 を付けて、終わるまで1回で待つ。"
+EXEC = "run.py を動かす時は、exec に yield_ms=300000 を付けて、終わるまで1回で待つ。裏に回った時は、結果が届いたらすぐ続ける。"
 
 
 # 終わりに必ず出す「次に行く所」。もとの記事の住所で自動で決まる：(声で言う文, 終わりの画面の文, QRの下の字)。声の文は、プログラムが台本の最後に足す
@@ -878,7 +879,49 @@ def kata(x, key=""):
     return re.sub("(?<![A-Za-z])([IVXⅠ-Ⅹ]+)(?=型)", lambda m: ROMA.get(m[1], m[1]), x) if isinstance(x, str) and key != "from" else x
 
 
+def articles(kind, word=None):
+    """まだこの種類で使っていない記事を3つ。みんなが同じ話にならないように、順番は毎回変える"""
+    import html, random, urllib.request
+    b = "visis-skin-book" if kind == "skinbook" else "visis-de-beauty"
+    a = []
+    for p in (1, 2, 3):                                          # 1ページに30本ずつ
+        q = urllib.request.Request(f"https://visis.jp/blogs/{b}.atom?page={p}", headers={"User-Agent": "Mozilla/5.0"})
+        t = urllib.request.urlopen(q, timeout=30).read().decode("utf-8", "replace")
+        n = [(html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", n)).strip(), u) for e in re.findall(r"(?s)<entry>.*?</entry>", t) for n in re.findall(r"(?s)<title>(.*?)</title>", e)[:1] for u in re.findall(r'<link[^>]*href="([^"]+)"', e)[:1]]
+        if not set(n) - set(a):
+            break
+        a += [x for x in n if x not in a]
+    done = {s["source"].split("?")[0] for s in map(jload, glob.glob(os.path.join(WORK, "*", "state.json"))) if s["kind"] == kind}
+    a = [x for x in a if x[1] not in done]; hit = [x for x in a if word and word in x[0]]
+    return random.sample(hit or a, min(3, len(hit or a)))
+
+
+def start(a):
+    """使う人の一言から始める。足りない事を1つだけ出す"""
+    me = " ".join([sys.executable, os.path.join(HERE, "run.py"), "start"]); st = f"{sys.executable} {os.path.join(HERE, 'settings.py')} set"
+    kind = settings.kind_of(a[0]) if a else None
+    if not kind:
+        print(f"[使用者に聞く]\n「どの動画を作りますか？ブログ、肌図鑑、歌から選べます。初めてなら、ブログか肌図鑑がおすすめです」\n答えを入れて動かす: {me} ブログ"); return 0
+    s = settings.load(); had = s.get("kinds") or []
+    if kind not in had:
+        settings.put("kinds", had + [kind])
+    m = [x for x in settings.missing(settings.load(), "before") if x["kind"] in (None, kind)]
+    if m:
+        x = m[0]; d = {"ask3": "「おまかせ」と言われたら、案を3つ出して選んでもらう", None: ""}.get(x["default"], f"「おまかせ」と言われたら {x['default']}")
+        print(f"[使用者に聞く]（あと{len(m)}つ）\n{x['ask']}\n{d}\n答えを覚える: {st} {x['key']} 答え{' ' + x['kind'] if x['kind'] else ''}\nその後、もう一度: {me} {' '.join(a)}"); return 0
+    if len(a) > 1 and "http" in a[-1]:
+        d = new(kind, a[-1]); print(d); return Job(d).go()
+    try:
+        c = articles(kind, a[1] if len(a) > 1 else None)
+    except OSError:
+        c = []
+    suno = "先に伝える：「歌は、歌詞ができたら、あなたが Suno で曲を作ります。PRに使うので、有料の契約が要ります。無ければ、ブログか肌図鑑にしましょう」\n" if kind == "song" else ""
+    print(f"[使用者に聞く]\n{suno}" + ("「どの話にしますか？番号で答えてください」\n" + "\n".join(f"{i}. {n}\n   {u}" for i, (n, u) in enumerate(c, 1)) + f"\n別の話がいいと言われたら、その言葉を入れてもう一度: {me} {settings.KINDS[kind]} 言葉" if c else "「作りたい記事のページの住所（URL）を貼ってください」") + f"\n決まったら: {me} {settings.KINDS[kind]} 記事のURL")
+    return 0
+
+
 def new(kind, src, maker="進める役"):
+    kind = settings.kind_of(kind) or kind
     if kind not in settings.KINDS:
         sys.exit("種類は blog skinbook song talk のどれか")
     base = d = os.path.join(WORK, time.strftime("%Y%m%d_%H%M%S_") + kind)
@@ -893,6 +936,8 @@ def new(kind, src, maker="進める役"):
 if __name__ == "__main__":
     a = sys.argv[1:]
     opt = lambda n, d=None: a[a.index(n) + 1] if n in a else d
+    if not a or a[0] == "start":
+        sys.exit(start(a[1:]))
     if a[0] == "new":
         d = new(a[1], a[2], opt("--maker", "進める役")); print(d + ""); sys.exit(Job(d).go())
     if a[0] == "go" and os.environ.get("VISIS_FIXED"):           # 違う物で合格したかもしれないので、1つ前のチェックからやり直す
@@ -904,14 +949,14 @@ if __name__ == "__main__":
     if a[0] in ("go", "put", "place", "again"):
         held = lock(a[1])
     if a[0] == "wait" and a[2] == "make":                        # 絵を作る担当の絵が全部そろうまで待って、そのまま次の段へ
-        for _ in range(int(os.environ.get("VISIS_WAIT", 270)) // 2 + 1):
+        for _ in range(int(os.environ.get("VISIS_WAIT", 100)) // 2 + 1):
             if all(f or s["type"] == "panel" for f, s in zip(Job(a[1]).files("stills"), jload(Job(a[1]).p("scenes.json")))):
                 held = lock(a[1]); sys.exit(Job(a[1]).go())
             time.sleep(2)
         print("絵がまだそろわない。担当が「できた」と返していなければ、同じ命令をもう一度: " + " ".join([sys.executable, *sys.argv]) + "\n担当が作れなかったと返したら: go（足りない番号だけ、進める役が作る文が出る）"); sys.exit(0)
     if a[0] == "wait":                                           # 見る担当の答えが置かれるまで待って、そのまま次の段へ
         j = Job(a[1]); ask, ans = j.p(f"ask_{a[2]}.json"), j.p(f"review_{a[2]}.json")
-        for _ in range(int(os.environ.get("VISIS_WAIT", 270)) // 2 + 1):
+        for _ in range(int(os.environ.get("VISIS_WAIT", 100)) // 2 + 1):
             try:
                 if jload(ans).get("印") == jload(ask)["印"]:
                     held = lock(a[1])

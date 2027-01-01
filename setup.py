@@ -28,8 +28,20 @@ def room():
     settings.move()
 
 
+def models(offline):
+    """時刻合わせと聞き取りの道具がそろっているか。offline が "0" の時だけ取りに行く。だめな時は、わけを返す。切り替えが効くよう、別の命令で動かす"""
+    c = """from common import RULES
+from transformers import HubertForCTC, Wav2Vec2ForCTC, Wav2Vec2Processor
+from faster_whisper import WhisperModel
+Wav2Vec2Processor.from_pretrained(RULES["align_model"]); Wav2Vec2ForCTC.from_pretrained(RULES["align_model"])
+Wav2Vec2Processor.from_pretrained(RULES["sound_model"]); HubertForCTC.from_pretrained(RULES["sound_model"])
+WhisperModel(RULES["asr_model"], device="cpu", compute_type="int8")"""
+    e = {**os.environ, "HF_HUB_OFFLINE": offline, "HF_HUB_DISABLE_XET": "1", "HF_HUB_DOWNLOAD_TIMEOUT": "280", "HF_HUB_ETAG_TIMEOUT": "280"}   # 許可のボタンを待つ間に、時間切れで何度も取り直さない
+    r = subprocess.run([sys.executable, "-c", c], cwd=os.path.join(HERE, "checks"), env=e, capture_output=True, text=True)
+    return f"だめ: 時刻合わせの道具が取れない（{(r.stderr.strip().splitlines() or ['わけが出ていない'])[-1][:200]}）" if r.returncode else None
+
+
 def main():
-    os.environ.update(HF_HUB_OFFLINE="0", HF_HUB_DISABLE_XET="1", HF_HUB_DOWNLOAD_TIMEOUT="280", HF_HUB_ETAG_TIMEOUT="280")   # 取りに行くのは、ここだけ。許可のボタンを待つ間に、時間切れで何度も取り直さない
     miss = [m for m in NEED if not have(m)]
     free = shutil.disk_usage(HERE).free / 1e9
     print(f"空き {free:.1f}GB。足りない道具: {'、'.join(miss) or '無し'}")
@@ -46,17 +58,12 @@ def main():
     if need:
         s = [] if os.geteuid() == 0 else ["sudo", "-n"]
         subprocess.run(s + ["apt-get", "update", "-q"]); subprocess.run(s + ["apt-get", "install", "-y", "-q", *need])
-    print("時刻合わせと聞き取りの道具を取ります（最初の1回だけ。huggingface.co への許可が要ります）")
     sys.path.insert(0, os.path.join(HERE, "checks"))
-    try:
-        from common import RULES
-        from transformers import HubertForCTC, Wav2Vec2ForCTC, Wav2Vec2Processor
-        from faster_whisper import WhisperModel
-        Wav2Vec2Processor.from_pretrained(RULES["align_model"]); Wav2Vec2ForCTC.from_pretrained(RULES["align_model"])
-        Wav2Vec2Processor.from_pretrained(RULES["sound_model"]); HubertForCTC.from_pretrained(RULES["sound_model"])
-        WhisperModel(RULES["asr_model"], device="cpu", compute_type="int8")
-    except Exception as e:
-        return f"だめ: 時刻合わせの道具が取れない（{type(e).__name__}: {str(e)[:200]}）"
+    if models("1"):                                              # もう取ってあれば、外へ見に行かない（許可のボタンが出ない）
+        print("時刻合わせと聞き取りの道具を取ります。**使用者に今すぐ伝える**：「huggingface.co を見る許可が出たら『許可する』を押してください。最初の1回だけです」", flush=True)
+        e = models("0")
+        if e:
+            return e
     try:
         import photo
         [photo.get(k) for k in photo.URL]
