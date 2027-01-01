@@ -381,6 +381,10 @@ shutil.rmtree(_z); shutil.copytree(sg, _z); answer(_z, "yakki", who="歌を見�
 ok("投稿文の、薬の言い方は止まる", all(__import__("v7_words").check([t]) for t in ("バリア機能の回復", "ターンオーバーの正常化")))
 answer(sg, "yakki", who="歌を見る担当"); J(sg).go()
 _c2 = json.load(open(sg + "/script.json")); ok("見る担当が選んだ案だけが残る", "drafts" not in _c2 and [x["text"] for x in _c2["lines"]] == SL)
+_z = sg + "_e"; shutil.copytree(sg, _z); open(_z + "/figs.txt", "w").write("なし"); _ln = lambda *a: subprocess.run([sys.executable, K + "/run.py", "lyric", _z, *a], capture_output=True, text=True).stdout; _ln("3=小さい字だから、誰も見ない"); _q = json.load(open(_z + "/ask_yakki.json")); _t = [x["text"] for x in json.load(open(_z + "/script.json"))["lines"]]
+ok("使用者が1行だけ直したら、その行だけを見る", name(_z) == "薬機法と中身" and _t[2] == "小さい字だから、誰も見ない" and "3「小さい字だから" in _q["決まり"] and "1「" not in _q["決まり"])
+_r = json.load(open(_z + "/review_yakki.json")); _r["印"] = _q["印"]; _r["一番良い案"] = "1"; _r["見た担当"] = "別の担当"; _r["1行ずつ"] = {"3": {**_r["1行ずつ"]["3"], "行": _t[2]}}; json.dump(_r, open(_z + "/review_yakki.json", "w"), ensure_ascii=False); J(_z).go()
+ok("直した行が合格なら、もう聞かずに曲へ進む", name(_z) == "声" and os.path.exists(_z + "/suno.txt") and "誰も見ない" in open(_z + "/suno.txt").read() and not st(_z).get("okd")); ok("行の番号が違えば、直さない", "直せない" in _ln("13=あ")); shutil.rmtree(_z)
 ok("歌詞は、使用者が「いいよ」と言うまで、曲を頼まない", name(sg) == "声" and not os.path.exists(sg + "/suno.txt")); subprocess.run([sys.executable, K + "/run.py", "lyric", sg], capture_output=True)
 ok("歌詞ができたら、曲を待つ（" + name(sg) + "）", name(sg) == "声" and os.path.exists(sg + "/suno.txt") and [len(x.split("\n")) for x in open(sg + "/suno.txt").read().split("\n\n")] == [5, 5, 5] and "[Chorus]" in open(sg + "/suno.txt").read())
 _tt = np.arange(48000 * 50) / 48000; _x = (.1 + .3 * (np.sin(_tt * 2) > 0)) * np.sin(_tt * 2 * np.pi * (300 + 40 * np.sin(_tt * 5))); _sf.write(sg + "/song.wav", _x, 48000)
