@@ -106,7 +106,7 @@ def look(kind, lines):
             bad.append(f"{i}文目「{t}」: 絵の型「{cut}」は無い。{'、'.join(CUTS)} から選ぶ")
         elif cut:
             if cut == PEOPLE and (len(s.get("do") or "") < 6 or not s.get("place") or re.search("文字|表(?![面皮情])|グラフ|画面|書いて|考えが|気持ちが", s["do"])):
-                bad.append(f"{i}文目「{t}」: place に場所、do に、目に見える動きを書く（例：place 寝室の窓ぎわ、do 床に座り、両手をひざに置いて、ゆっくり息を吸っている）。頭の中の事は、顔と体の動きで見せる")
+                bad.append(f"{i}文目「{t}」: place に場所、do に、目に見える動きを書く（例：place 駅のホーム、do しゃがんで、くつのひもを結び直している）。頭の中の事は、顔と体の動きで見せる")
             if cut == PEOPLE and s.get("place") and s["place"] == been:
                 bad.append(f"{i}文目「{t}」: 前の人の場面と同じ場所「{s['place']}」。同じ絵が続いて見えるので、場所と体の動きを変える")
             been = s.get("place") if cut == PEOPLE else been

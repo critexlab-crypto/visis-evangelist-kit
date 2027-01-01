@@ -114,6 +114,6 @@ def check(lines, n, photo=False):
     for u in set(use):
         if use.count(u) > 1:
             bad.append(f"図{u[0]}の同じ所を2回使っている。違う所にする: {u[1]}")
-    if n and not photo and len(use) * 2 < len(shows):
-        bad.append(f"説明の絵{len(shows)}場面のうち、記事の図を元にした場面が{len(use)}つ。半分以上にする（図に無い話の時だけ、cut を使う。記事の絵が、写真やグラフや表だけの時は、script.json に photo_only を true と書く）")
+    if n and not photo and shows and not use:
+        bad.append("記事の図を、1つも使っていない。形のあるしくみの話を1つ、図にする（記事の絵が、写真やグラフや表だけの時は、script.json に photo_only を true と書く）")
     return bad
