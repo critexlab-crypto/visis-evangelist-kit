@@ -394,5 +394,8 @@ _o = PS("next").stdout; ok("答えが無いまま、もう一度動いても、�
 ok("違うサイトのURLは受け取らない", PS("done", _p, "instagram", "https://example.com/p/1").returncode == 1 and PS("done", _p, "youtube", "https://youtu.be/a").returncode == 1)
 PS("done", _p, "instagram", "https://www.instagram.com/reel/abc/"); _o = PS("next").stdout; ok("片方だけ残っても、出した方は出さない", "の x。" in _o); PS("fail", _p, "x", "アカウントが違った"); _x = post.items()[0][1]; ok("結果が残り、同じ動画は二度と出ない", _x["done"]["x"].startswith("出せなかった") and "今出す動画" not in PS("next").stdout)
 ok("Xの字の数え方", post.weight("PR あ\nhttps://visis.jp/blogs/visis-de-beauty/abc?ref=A1B2C3") == 3 + 2 + 1 + 23)
+_vb = T + "/vt/bin"; os.makedirs(_vb); open(_vb + "/python", "w").write('#!/bin/sh\necho "専用 $@"\n'); os.chmod(_vb + "/python", 0o755); _ve = {**os.environ, "VISIS_VENV": T + "/vt"}; _base = os.path.join(sys.base_prefix, "bin", "python3")
+ok("部品の専用の場所があれば、どの命令もそこで動かし直す", all(subprocess.run([_base, f"{K}/{f}.py", "x y"], capture_output=True, text=True, env=_ve).stdout == f"専用 {K}/{f}.py x y\n" for f in ("run", "setup", "verify", "voice", "settings", "post")))
+ok("専用の場所が無ければ、そのまま動く", "専用" not in subprocess.run([_base, f"{K}/settings.py", "next"], capture_output=True, text=True, env={**_ve, "VISIS_VENV": T + "/nai"}).stdout)
 shutil.copy(v, tempfile.gettempdir() + "/visis_last.mp4"); print("試験の間違い:", len(ng), ng); shutil.rmtree(T)
 sys.exit(bool(ng))
