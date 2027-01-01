@@ -15,8 +15,17 @@ def have(m):
 
 
 def pip(*a):
-    b = [sys.executable, "-m", "pip", "install", "-q", "--no-cache-dir"]
-    return subprocess.run(b + list(a)).returncode and subprocess.run(b + ["--break-system-packages", *a]).returncode
+    return subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-cache-dir", *a]).returncode
+
+
+def room():
+    """専用の場所を作って、そこで続ける"""
+    if subprocess.run([sys.executable, "-m", "venv", settings.VENV]).returncode:      # venv に pip を入れる部品が無い機械
+        subprocess.run([sys.executable, "-m", "venv", "--clear", "--without-pip", settings.VENV]); subprocess.run([sys.executable, "-m", "pip", "--python", settings.PY, "install", "-q", "pip"])
+    if subprocess.run([settings.PY, "-m", "pip", "--version"], capture_output=True).returncode:
+        shutil.rmtree(settings.VENV, ignore_errors=True)
+        return "だめ: 部品を入れる専用の場所が作れない"
+    settings.move()
 
 
 def main():
@@ -26,6 +35,10 @@ def main():
     print(f"空き {free:.1f}GB。足りない道具: {'、'.join(miss) or '無し'}")
     if "torch" in miss and free < GB:
         return f"だめ: 空きが足りない（{GB}GB要る）。何も消さずに、使用者に知らせる"
+    if miss and sys.prefix == sys.base_prefix:
+        return room()
+    if miss:
+        print("部品を入れます。最初の1回だけ、20分ほどかかります。終わるまで待つ", flush=True)
     rest = [NEED[m] for m in miss]                               # 全部 PyPI から。配布元を分けると許可のボタンが何度も出る
     if rest and pip(*rest):
         return "だめ: Pythonの道具が入らない"

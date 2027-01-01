@@ -2,6 +2,7 @@
 """声：読み方の表を通した文を作り、声を1本で作る。合格した後は動かさない。
 ふだんはMuseの声の道具を使う。ほかの道具の時だけ、環境の VISIS_TTS で呼び方を渡す（{voice} {text}=文のファイル {body}=文 {out}）。"""
 import json, os, shlex, subprocess
+import settings                                                  # 部品のある場所で動かし直す
 
 MUSE = "/opt/hatch/bin/tts"
 CMD = MUSE + " --language ja --format wav --timeout-secs 600 --voice {voice} --output {out} --text {body}"

@@ -6,6 +6,19 @@ python settings.py set 項目 値 [種類]  覚える（例: set ref ABC123 ／ 
 """
 import json, os, re, shutil, sys, time
 
+# 道具の部品は、専用の場所（VENV）に入れる。機械に元からある部品とぶつからず、一式を新しくしても入れ直さない
+VENV = os.environ.get("VISIS_VENV", os.path.join(os.path.expanduser("~"), ".cache", "visis-venv"))
+PY = os.path.join(VENV, "bin", "python")
+
+
+def move():
+    """専用の場所があれば、どの命令も、そこの Python で動かし直す。もう専用の場所の中なら何もしない"""
+    if sys.prefix == sys.base_prefix and os.path.exists(PY) and os.path.dirname(os.path.abspath(sys.argv[0])) == os.path.dirname(os.path.abspath(__file__)):
+        sys.stdout.flush(); os.execv(PY, [PY, *sys.orig_argv[1:]])
+
+
+move()
+
 # 一時置き場。Muse の /tmp は 512MB しか無く、道具を入れる時も動画を作る時もあふれるので、広い所を使う
 TMP = os.path.join(os.path.expanduser("~"), ".cache", "visis-tmp")
 os.makedirs(TMP, exist_ok=True)
