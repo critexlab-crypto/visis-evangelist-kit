@@ -72,6 +72,12 @@ _h.hear = lambda au: [_h.want(_pp[0])] if len(au) < 40000 else [_h.want("明日�
 _v = lambda t, k: any(not _h.odd([w], [_h.want(k)]) for w in _h.ways(t))
 ok("読みの辞書の間違いで、正しい声を止めない", _v("油が多い分、乳化の役目に加えて、形を保つ成分も入ります。", "あぶらがおおいぶん、にゅうかのやくめにくわえて、かたちをたもつせいぶんもはいります。") and _v("長く置く物ではない、という前提で見てください。", "ながくおくものではない、とゆうぜんていでみてください。"))
 ok("辞書が2つでも、本当の読み間違いは止まる", not _v("油が多い分、乳化の役目に加えて、形を保つ成分も入ります。", "あぶらがおおいぶん、ちちかのやくめにくわえて、かたちをたもつせいぶんもはいります。") and not _v("皮膚の表面の、薄い膜です。", "かわふのひょうめんの、うすいまくです。"))
+_aki = lambda t: any(not _h.odd([w], [_h.want(t.replace("章", "あきら"))]) for w in _h.ways(t))
+ok("「章」を人の名前「あきら」と読んだ声は止まり、「しょう」は通る", not _aki("章にせず") and not _aki("三つとも章にせず、場所で分けます。") and _v("章にせず", "しょうにせず") and _v("三つとも章にせず、場所で分けます。", "みっつともしょうにせず、ばしょでわけます。"))
+_s5 = "疾患は一つずつ章にせず、仕組みで分ける。"; _k5 = voice.all_kana(_s5)
+ok("正しく「しょう」と読んだ声を、録り直しで「あきら」にしない " + _k5, "ショー" in _k5 and not _aki(_s5) and not _h.odd([_h.want(_s5)], [_h.want("しっかんわひとつずつしょうにせず、しくみでわける")]) and voice.reading("学と剛") == "がくとごう")
+ok("「低刺激」は、言葉の説明なら通り、効き目として言えば止まる", not run.v7_words.check(["低刺激は、昔よりマイルドなだけです。", "「低刺激」と書いてあります。"]) and all(run.v7_words.check([x]) for x in ("低刺激で安心です。", "低刺激の化粧水です。", "無刺激です。")))
+ok("人の名前の読みもある1字の漢字だけ、声にはかなで渡す", voice.reading("一つの章にせず、力を抜く。角質層は、99%です。") == "一つのしょうにせず、ちからを抜く。角質層は、99%です。" and voice.reading("肌と水と油の、2人の膜") == "肌と水と油の、2人の膜")
 import review as _rv, tempfile as _tf
 _ud = _tf.mkdtemp(); json.dump({"lines": [{"text": "あ", "scene": {"type": "show", "cut": "手に取る"}}, {"text": "い", "scene": {"type": "show", "cut": "しくみ"}}]}, open(_ud + "/script.json", "w"), ensure_ascii=False)
 ok("見る担当に、もう使った絵の型を伝える", "（手に取る）は選ばない" in _rv.used(_ud))
@@ -272,6 +278,10 @@ def tired(c):                                                    # 2回直して
     try: j.st_台本のチェック(); return ""
     except run.Bad as x: return str(x)
 _sh = [("化粧品の成分表、見てませんか？", L[0][1])] + [(x, L[1 + i % 2][1]) for i, x in enumerate(["裏に字があります。", "多い順です。", "名前があります。", "悪くないです。"])]
+_pe = run.new("blog", "https://visis.jp/blogs/visis-de-beauty/x"); _pj = J(_pe); script(_pe, [("化粧品の成分表、見てませんか", L[0][1]), ("裏に小さい字が並んでいるんです", L[1][1])])
+try: _pj.st_台本のチェック()
+except run.Bad: pass
+_pc = json.load(open(_pe + "/script.json")); ok("文の終わりの「。」は、プログラムが付ける", all(x["text"][-1] in "。？" for x in _pc["lines"] + _pc["hooks"]))
 ok("好みの決まりでは、2回直したら止めずに進む", "ぶつ切り" not in tired(_sh)); ok("薬機法は、何回直しても止まる", "使えない言葉" in tired([_sh[0], ("これでシミが消えます。", L[1][1]), *_sh[2:]]))
 e = d + "_tag"; shutil.copytree(d, e); s0 = st(e); s0["at"] = run.STAGES.index("ためる"); json.dump(s0, open(e + "/state.json", "w")); c = json.load(open(e + "/script.json")); c["caption"] = "成分表の見方です。 #VISIS #成分表"; json.dump(c, open(e + "/script.json", "w")); j = J(e); j.s["script"] = run.sha(e + "/script.json"); j.go()
 q = json.load(open(e + "/post.json")); ok("投稿文のタグは #PR の後ろへ並べ直す", q["caption"].endswith("#PR #VISIS #成分表") and "見方です。\n" in q["caption"] and name(e) == "終わり")
