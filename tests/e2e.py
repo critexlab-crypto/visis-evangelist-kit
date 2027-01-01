@@ -223,7 +223,18 @@ json.dump([dict(type="show", show=str(i), start=i * 2, end=i * 2 + 2, say=f"{i}�
 for i in range(6): open(q + f"/clips/0{i + 1}.mp4", "w").write("x")
 from PIL import Image as _I; import numpy as _n
 _I.fromarray(_n.random.default_rng(1).integers(0, 255, (480, 270, 3), "uint8")).save(q + "/stills/03.png"); os.replace(q + "/clips/03.mp4", q + "/clips/old_03.mp4")
-j.six(); z = json.load(open(q + "/scenes.json")); ok("6本使った後の作り直しは、止まった絵にゆっくり寄る", run.join.dur(q + "/clips/03.mp4") >= 2 and all(s["type"] == "show" for s in z))
+r = ""
+try: j.st_動く絵()
+except run.Wait as x: r = str(x)
+ok("6本使った後の作り直しは、止まった絵で代わりにせず「続けて」を待つ", "『続けて』" in r and " more " in r and not os.path.exists(q + "/clips/03.mp4"))
+j.s["used0"] = j.used(); r = ""; json.dump([[dict(no=3, sec=2, still="絵", motion="動き")]], open(q + "/orders.json", "w"))
+try: j.need("clips", "動かす")
+except run.Wait as x: r = str(x)
+ok("「続けて」の後は、足りない物だけを頼む", "3=場所" in r and "『続けて』" not in r)
+j.s["used0"] = j.used() - 5; r = ""
+try: j.left([3, 4])
+except run.Wait as x: r = str(x)
+ok("残り1本の時に2本は頼まない", "『続けて』" in r and j.left([3]) == [3]); j.s["used0"] = 0
 _I.new("RGB", (720, 1280), (120, 70, 30)).save(q + "/brown.png"); run.photo.panel(q + "/brown.png", 2, q + "/pan.mp4"); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", q + "/pan.mp4", "-frames:v", "1", q + "/pan.png"]); _c = _I.open(q + "/pan.png").convert("RGB").getpixel((540, 900)); ok("字の板の後ろは、前の場面と同じ色になる", all(abs(x - y) < 12 for x, y in zip(_c, (120, 70, 30))))
 z = json.load(open(q + "/scenes.json")); z[6]["type"] = "panel"; json.dump(z, open(q + "/scenes.json", "w")); [os.path.exists(q + f"/clips/07.mp4") and os.remove(q + "/clips/07.mp4")]
 try: j.st_動く絵()
@@ -367,7 +378,7 @@ _o = subprocess.run([sys.executable, K + "/run.py", "recast", sg], capture_outpu
 json.dump({"1": SC["1"], "4": SC["3"], "7": SC["5"], "10": SC["7"]}, open(sg + "/song_scenes.json", "w"), ensure_ascii=False); J(sg).go(); ok("決めた人の絵を、そのまま基準に使う（新しく描かない）", name(sg) == "止まった絵" and _px(sg + "/base.png") == (10, 20, 200) and "base.png" in open(sg + "/task_make1.txt").read())
 ok("歌の場面は10秒まで", max(x["end"] - x["start"] for x in json.load(open(sg + "/scenes.json"))) > 8.2); clips(sg, 8); J(sg).go(); ok("見る担当の一覧に、基準の絵も入る", Image.open(sg + "/sheet_stills.jpg").size[0] == 330 * 5 and "BASE" in open(sg + "/ask_stills.json").read()); answer(sg, "stills", who="歌を見る担当"); J(sg).go(); ok("8秒の動く絵が、10秒までの場面に合う " + name(sg), name(sg) == "チェック3"); answer(sg, "moved", who="歌を見る担当"); J(sg).go(); ok("作り直しも、最後まで通る", name(sg) == "終わり")
 _y = sg + "_y"; shutil.copytree(sg, _y); clips(_y, 8); _b4 = run.Job(_y).files("stills"); _w = json.load(open(_y + "/song_scenes.json")); _w["4"]["show"] = "朝の庭で、両手を並べて歌う"; json.dump(_w, open(_y + "/song_scenes.json", "w"), ensure_ascii=False); open(_y + "/clips/old_01.mp4", "w").close(); J(_y).rescene(); _st, _cl = run.Job(_y).files("stills"), run.Job(_y).files("clips")
-ok("歌の1場面だけ変えると、その絵だけ作り直し、曲とほかの絵は使い回す " + name(_y), name(_y) == "止まった絵" and _st[1] is None and _cl[1] is None and all(_st[i] and _cl[i] for i in (0, 2, 3)) and os.path.exists(_y + "/voice.wav") and not [x for x in os.listdir(_y + "/clips") if x == "old_01.mp4"])
+ok("歌の1場面だけ変えると、その絵だけ作り直し、曲とほかの絵は使い回す " + name(_y), name(_y) == "止まった絵" and _st[1] is None and _cl[1] is None and all(_st[i] and _cl[i] for i in (0, 2, 3)) and os.path.exists(_y + "/voice.wav") and run.Job(_y).left([2]) == [2])
 ok("歌の見出しは、歌い出しの1行の両方が出る", json.load(open(_y + "/scenes.json"))[0]["head"] == ["成分表は", "飾りじゃない"] and _h.rows("ブランドより、信頼は中身") == ["ブランドより", "信頼は中身"])
 settings.put("character", "50代の女性", "song"); ok("人の設定を変えたら、前の人の絵は使わない", settings.cast("song") is None and any(x.startswith("old_song") for x in os.listdir(settings.CAST)))
 settings.put("look", "3Dアニメ", "song"); ok("絵の感じは、種類ごとに変えられる", run.Job(sg).set()["look"] == "3Dアニメ" and settings.load()["look"] == "模型")
