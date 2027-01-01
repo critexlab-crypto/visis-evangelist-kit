@@ -320,10 +320,6 @@
   ]
  },
  "sub_ng_marks": "、。\n",
- "sub_colors": {
-  "text": "#FFFFFF",
-  "now": "#FFE600"
- },
  "volume": {
   "lufs": -14.0,
   "lufs_ok": 2.0,
