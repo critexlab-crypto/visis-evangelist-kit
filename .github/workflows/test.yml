@@ -19,7 +19,7 @@ jobs:
       - name: 道具を入れる
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-noto-cjk
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          python -m venv ~/.cache/visis-venv && ~/.cache/visis-venv/bin/python -m pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           python setup.py
       - name: 検査が、間違いを本当に止めるか
         run: python verify.py
