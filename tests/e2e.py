@@ -473,7 +473,7 @@ _ur.urlopen = lambda *a, **k: io.BytesIO(_at.encode()); _o = st("歌"); ok("設�
 ok("言った言葉の記事だけを出す", st("歌", "話4").count("/visis-de-beauty/a") == 1 and "/a4" in st("歌", "話4"))
 _d = run.new("歌", "https://visis.jp/blogs/visis-de-beauty/a4?ref=A1B2C3"); ok("もう使った記事は出さない", run.Job(_d).k == "song" and "/a4" not in "".join(st("歌") for _ in range(12)))
 def _no(*a, **k): raise OSError("x")
-_ur.urlopen = _no; ok("記事の一覧が取れない時は、URLを聞く", "URL" in st("歌")); settings.FILE, _ur.urlopen = _sf, _uo
+_ur.urlopen = _no; _wk, run.WORK = run.WORK, T + "/empty"; os.makedirs(run.WORK); run.time.sleep, _sl = (lambda s: None), run.time.sleep; _o = st("歌"); run.WORK, run.time.sleep = _wk, _sl; ok("記事の一覧が取れない時は、先に許可を押してもらい、だめならURLを聞く", "許可する" in _o and "URL" in _o); settings.FILE, _ur.urlopen = _sf, _uo
 _vb = T + "/vt/bin"; os.makedirs(_vb); open(_vb + "/python", "w").write('#!/bin/sh\necho "専用 $@"\n'); os.chmod(_vb + "/python", 0o755); _ve = {**os.environ, "VISIS_VENV": T + "/vt"}; _base = os.path.join(sys.base_prefix, "bin", "python3")
 ok("部品の専用の場所があれば、どの命令もそこで動かし直す", all(subprocess.run([_base, f"{K}/{f}.py", "x y"], capture_output=True, text=True, env=_ve).stdout == f"専用 {K}/{f}.py x y\n" for f in ("run", "setup", "verify", "voice", "settings", "post")))
 ok("専用の場所が無ければ、そのまま動く", "専用" not in subprocess.run([_base, f"{K}/settings.py", "next"], capture_output=True, text=True, env={**_ve, "VISIS_VENV": T + "/nai"}).stdout)
