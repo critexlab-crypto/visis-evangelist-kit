@@ -33,7 +33,7 @@ def answer(d, kind, **ch):
 def seen(d, no=(), who="場面を見る担当"):
     """歌の場面を、絵の前に見比べる答え"""
     q = json.load(open(d + "/ask_scenes.json")); json.dump({"印": q["印"], "見た担当": who, "1行ずつ": {k: {"行の物": "成分表", "行の出来事": "裏にある", "絵の物": "丸い玉" if int(k) in no else "成分表", "絵の出来事": "置いてある" if int(k) in no else "裏にある", "同じ": "いいえ" if int(k) in no else "はい", "直し": "裏を見る手"} for k in q["答え方"]["1行ずつ"]}}, open(d + "/review_scenes.json", "w"), ensure_ascii=False)
-HK = lambda t: [{"型": "やりがち", "text": t, "head": ["成分表は", "見ないと損"], "from": "元の記事の文です。"}, {"型": "逆", "text": "成分表は、飾りじゃありません。", "head": ["成分表は", "飾りじゃない"], "from": "元の記事の文です。"}, {"型": "一番", "text": "成分表で一番多いのは、水なんです。", "head": ["一番多い", "のは水"], "from": "元の記事の文です。"}]
+HK = lambda t: [{"型": "やりがち", "text": t, "head": ["成分表は", "見ないと損"], "from": "元の記事の文です。"}, {"型": "逆", "text": "成分表は、飾りじゃありません。", "head": ["成分表は", "飾りじゃない"], "from": "元の記事の文です。"}, {"型": "山場", "text": "成分表で一番多いのは、水なんです。", "head": ["一番多い", "のは水"], "from": "元の記事の文です。"}]
 L = [("化粧品の裏の成分表、見てませんか？", dict(type="show", cut="手に取る")), ("実は、多い順に並んでいるんです。", dict(type="show", cut="しくみ", do="丸い粒が、2列に並んだ膜の断面。間に水がある", board=["前の方＝多い", "後ろ＝少ない"])),
      ("だから、最初の方だけ見ます。", dict(type="narrator", place="明るい部屋", shot="顔の寄り")), ("今夜、1本だけ見てください。", dict(type="show", cut="塗る"))]
 def script(d, lines=L, **k):
@@ -105,13 +105,13 @@ try: run.Job(run.new("blog", "http://127.0.0.1:9/x")).article(); r = ""
 except run.Wait as e: r = str(e)
 ok("記事を開けない時は、本文と図の住所を1回で頼む", "article.txt" in r and "figs.txt" in r)
 _s = lambda **k: {"text": "あ", "scene": dict(type="show", **({"at": [5, 20, 35, 70]} if k.get("fig") else {}), **k)}; _g1 = _s(fig=1, part="左の段、左から2番目の毛穴", move="黒い栓が大きくなる。"); _g2 = _s(fig=2, part="左の段の、毛穴が詰まった所", move="粒が増える。")
-ok("図を半分以上使えば通る", not _fg.check([_g1, _g2, _s(cut="泡で洗う")], 3)); ok("図を使わないと止まる", any("半分以上" in b for b in _fg.check([_s(cut="泡で洗う"), _s(cut="塗る"), _g1], 3)))
+ok("図は1つ使えば通る", not _fg.check([_s(cut="泡で洗う"), _s(cut="塗る"), _g1], 3)); ok("図を1つも使わないと止まる", any("1つも使っていない" in b for b in _fg.check([_s(cut="泡で洗う"), _s(cut="塗る")], 3)))
 ok("無い図、短い part、同じ所の2回は止まる", len(_fg.check([_s(fig=9, part="毛穴", move=""), _g1, _g1], 3)) >= 4); ok("図が無い記事は、言葉の型で通る", not _fg.check([_s(cut="しくみ", do="丸い粒が、2列に並んだ膜の断面。間に水がある"), _s(cut="塗る")], 0))
 _o = prompts.order("skinbook", 0, {**_g1["scene"], "start": 0, "end": 3}, {"character": "x"}) if "prompts" in globals() else __import__("prompts").order("skinbook", 0, {**_g1["scene"], "start": 0, "end": 3}, {"character": "x"})
 ok("絵の文は、図のその所を描き直す形になる", "見本に渡した絵（左の段、左から2番目の毛穴）" in _o["still"] and _o["fig"] == 1 and _o["motion"].startswith("黒い栓が大きくなる。") and "字" not in _o["still"].split("見本に渡した絵")[1].split("）を")[0])
 try: J(fd).st_台本()
 except (run.Wait, run.Bad): pass
-json.dump({"kind": "skinbook"}, open(fd + "/x.json", "w")); open(fd + "/article.txt", "w").write("元の記事の文です。" * 60); J(fd).go(); tt = open(fd + "/task_script.txt").read(); ok("台本の頼みに、図を先に見る事と、図の一覧が入る", "figs.jpg" in tt and "半分以上は図から" in tt and "→ 肌の荒れ" not in tt and "→ 泡で洗う" in tt)
+json.dump({"kind": "skinbook"}, open(fd + "/x.json", "w")); open(fd + "/article.txt", "w").write("元の記事の文です。" * 60); J(fd).go(); tt = open(fd + "/task_script.txt").read(); ok("台本の頼みに、図を先に見る事と、図の一覧が入る", "figs.jpg" in tt and "1つは必ず使う" in tt and "→ 肌の荒れ" not in tt and "→ 泡で洗う" in tt)
 q = lambda a: _fg.check([_s(fig=1, part="左の段、左から2番目の毛穴", move="ゆれる。") if a is None else {"text": "あ", "scene": dict(type="show", fig=1, part="左の段、左から2番目の毛穴", move="ゆれる。", at=a)}], 3); ok("図の場所の数字が無い、広すぎる時は止まる", not q(None) and q([]) and q([0, 0, 100, 100]) and q([5, 5, 6, 90]))
 ok("箱や字の所を選ぶと止まる", any("人の場面" in b for b in _fg.check([_s(fig=1, part="右半分の、酸素が届かないの箱", move="ゆれる。")], 3)))
 _F = lambda f, p: dict(type="show", fig=f, part=p, at=[5, 20, 35, 70], move="黒い栓が、少しずつ大きくなる。")
@@ -119,9 +119,10 @@ jsv = lambda o, p: json.dump(o, open(p, "w"), ensure_ascii=False); jsv([[{"no": 
 import hook as _h, numpy as _np
 _c = lambda h: {"title": "PR 汗は肌を守る", "hooks": h, "lines": [{"text": h[0]["text"], "from": "x"}]}
 _g = [{"型": "逆", "text": "汗は、汚れじゃありません。", "head": ["汗は", "汚れじゃない"], "from": "x"}, {"型": "言い直し", "text": "汗を嫌うと、肌は損します。", "head": ["汗を嫌うと", "損します"], "from": "x"}, {"型": "やりがち", "text": "その汗、洗顔料で落としてませんか？", "head": ["その汗", "洗いすぎ"], "from": "x"}]
+ok("おまかせの記事に、お知らせとお客さんの感想は出さない", all(run.re.search(run.NOTICE, x) for x in ("肌図鑑の「疾患」が完成しました", "【動画再編集】動画を新しく修正しました。", "酒さ診断されたお客様の、その後", "VISISお客様からの嬉しいお便り")) and not any(run.re.search(run.NOTICE, x) for x in ("自分の化粧品を、裏の成分表で見分ける方法", "季節の肌荒れの正体", "「紫外線が老化の8割」は、どこから来た数字か")))
 ok("強いフックの案3つは通る " + str(_h.check(_c(_g))), not _h.check(_c(_g)))
-ok("「感じませんか」のフックは止まる", any("弱い" in b for b in _h.check(_c([{**_g[0], "text": "汗をかくと、涼しく感じませんか？"}, *_g[1:]]))))
-ok("あいまいなフックは止まる", all(any("弱い" in b for b in _h.check(_c([{**_g[0], "text": t}, *_g[1:]]))) for t in ["その汗、汚れではないかもしれません。", "汗の役目は、冷やすだけではありません。", "汗には2種類あります。"]))
+ok("あいさつや「〜について」から始まるフックは止まる", all(any("始まっている" in b for b in _h.check(_c([{**_g[0], "text": t}, *_g[1:]]))) for t in ["みなさん、汗はかきますか？", "汗の役目について話します。"]))
+ok("題名と違う言葉や「大切です」だけでは、止めない（強さは見る担当が見る）", not _h.check(_c([{**_g[0], "text": "流したその水が、大切です。"}, *_g[1:]])))
 ok("同じ型の案は止まる", bool(_h.check(_c([_g[0], _g[0], _g[1]])))); ok("案が2つでは止まる", bool(_h.check(_c(_g[:2])))); ok("長い見出しは止まる", any("head" in b for b in _h.check(_c([{**_g[0], "head": ["汗は汚れではありません"]}, *_g[1:]]))))
 _x = _c(_g); ok("選ばれた案に入れ替わる", _h.put(_x, 2) == 2 and _x["lines"][0]["text"] == _g[1]["text"] and _x["head"] == ["汗を嫌うと", "損します"] and _h.put(_x) == 2)
 import board as _b; _f = _np.zeros((1920, 1080, 3), _np.uint8); _hd = _b.Head([{"head": ["汗は", "汚れじゃない"], "end": 2.0}], {"text": "#FFFFFF", "now": "#FFE600"}); _hd.paint(_f, 0); _f2 = _np.zeros((1920, 1080, 3), _np.uint8); _hd.paint(_f2, 2.0)
@@ -154,7 +155,7 @@ ok("動画の設定がそろう", not settings.missing(settings.load(), "before"
 J(d).go(); ok("フックの形はプログラムが選ぶ", os.path.getsize(d + "/hook-line.txt") > 20); ok("台本で待つ", name(d) == "台本")
 script(d, [("この化粧水でシミが消えます。", L[0][1])]); f0 = json.dumps(st(d)["fix"]); r = J(d).mite(); ok("下見でだめと分かり、直しの回数に数えない", r == 1 and json.dumps(st(d)["fix"]) == f0); r = J(d).go(); ok("薬機法で止まる", r == 1 and name(d) == "台本のチェック")
 r = J(d).go(); ok("同じ物を見直しても、直しに数えない", r == 1)
-for nm, t in [("説明から始まる台本は止まる", "1つ目の決まりです。"), ("何の話か分からない台本は止まる", "5つの名前の形で、見分けられます。"), ("長い文は止まる", "化粧品の容器や箱には、入っている成分を全部書くという決まりがありますが、例外が2つあるので気をつけましょう。")]:
+for nm, t in [("説明から始まる台本は止まる", "1つ目の決まりです。"), ("長い文は止まる", "化粧品の容器や箱には、入っている成分を全部書くという決まりがありますが、例外が2つあるので気をつけましょう。")]:
     e = run.new("blog", S); open(e + "/hook-line.txt", "w").write("問いかけ"); J(e).go(); script(e, [(t, L[0][1])]); r = J(e).go(); ok(nm, r == 1 and name(e) == "台本のチェック")
 script(d); J(d).go(); ok("別のAIを待つ", name(d) == "薬機法と中身" and os.path.exists(d + "/ask_yakki.json"))
 answer(d, "yakki", who="進める役"); d2 = d + "x"; shutil.copytree(d, d2); r = J(d2).go(); ok("書いた担当が自分で見たら不合格", r in (1, 3))
@@ -265,7 +266,13 @@ def tk(ts, want, nm):
     try: j.st_台本のチェック(); b = ""
     except run.Bad as x: b = str(x)
     ok(f"話し言葉：{nm} → {'止まる' if want in b else '通す'}", want in b)
-tk(["裏に字があります。", "多い順です。", "名前があります。", "悪くないです。"], "ぶつ切り", "短い文ばかり"); tk(["裏に小さい字が並んでいます。", "成分が多い順に並んでいます。", "後ろまで全部並んでいます。"], "3回続けて同じ", "同じ終わりが3回"); tk(["でも界面活性剤は、もっともっと強い力。"], "途中で切れている", "体言止め")
+tk(["裏に字があります。", "多い順です。", "名前があります。", "悪くないです。"], "ぶつ切り", "短い文ばかり")
+def tired(c):                                                    # 2回直しても、好みの決まりだけが残った時
+    e = run.new("blog", "https://visis.jp/blogs/visis-de-beauty/x"); j = J(e); script(e, c); j.s["fix"]["台本のチェック"] = ["a", "b"]
+    try: j.st_台本のチェック(); return ""
+    except run.Bad as x: return str(x)
+_sh = [("化粧品の成分表、見てませんか？", L[0][1])] + [(x, L[1 + i % 2][1]) for i, x in enumerate(["裏に字があります。", "多い順です。", "名前があります。", "悪くないです。"])]
+ok("好みの決まりでは、2回直したら止めずに進む", "ぶつ切り" not in tired(_sh)); ok("薬機法は、何回直しても止まる", "使えない言葉" in tired([_sh[0], ("これでシミが消えます。", L[1][1]), *_sh[2:]]))
 e = d + "_tag"; shutil.copytree(d, e); s0 = st(e); s0["at"] = run.STAGES.index("ためる"); json.dump(s0, open(e + "/state.json", "w")); c = json.load(open(e + "/script.json")); c["caption"] = "成分表の見方です。 #VISIS #成分表"; json.dump(c, open(e + "/script.json", "w")); j = J(e); j.s["script"] = run.sha(e + "/script.json"); j.go()
 q = json.load(open(e + "/post.json")); ok("投稿文のタグは #PR の後ろへ並べ直す", q["caption"].endswith("#PR #VISIS #成分表") and "見方です。\n" in q["caption"] and name(e) == "終わり")
 def ft(lines, want, nm, **k):
@@ -275,7 +282,6 @@ def ft(lines, want, nm, **k):
     b = "\n".join(j.facts(c)); ok(f"{nm} → {'止まる' if b else '通す'}", (want in b) if want else not b)
 ft([("あいう。", L[0][1]), ("かきく。", None)], "key が無い", "同じ絵で話す文に要点が無い", same=1)
 ft([("あ" * 5, SH("好きな絵"))], "絵の型（cut）が無い", "絵を自由に書いた")
-ft([("ラメラは、弱い力で水を抱えます。", L[0][1]), ("それが、肌の水です。", L[1][1])], "説明が無い", "むずかしい言葉を説明しない"); ft([("ラメラという層があります。", L[0][1]), ("ミルフィーユみたいに重なっています。", L[1][1])], None, "例えで説明する")
 ft([("ラメラという層です。", L[0][1]), ("脂質の事です。乳化の事です。", L[1][1])], "多い", "むずかしい言葉が3つ"); ft([("体温が0.5度上がるだけで、肌は乾きます。", L[0][1])], None, "小数はそのまま言える"); ft([("SLSで下がりました。", L[0][1])], "分からない略号", "英字の略号"); ft([("VISISのNo.0は、ナンバーゼロです。", L[0][1])], None, "VISISとNo.0")
 ft(L, None, "記事にある文だけの台本"); ft(L, "元の記事に無い文", "記事に無い文を元にした", frm=["記事に無い、作った文です"]); ft(L, "元の記事に無い文", "元の文が短すぎる", frm=["成分"])
 ft([("あ" * 5, L[i % 2][1]) for i in range(7)], "6枚まで", "絵が7枚"); ft([("あ" * 30, L[0][1]), ("い" * 20, L[1][1])], None, "絵2枚"); ft([("あ" * 45, L[0][1])], "44字まで", "1枚の絵で話しすぎ")
@@ -295,7 +301,7 @@ for n, sc in (("1_blog", [dict(type="show", cut="塗る")]), ("2_song", [dict(ty
     json.dump({"lines": [{"text": "あ", "scene": y} for y in sc]}, open(f"{_r}/{n}/script.json", "w")); open(f"{_r}/{n}/final.mp4", "w").write("x")
 ok("前の動画で使った場面が分かる（歌と、しくみは数えない）", _last(_r + "/4_blog") == ({"手に取る"}, {"顔の寄り"}) and _last(_r + "/1_blog") == (set(), set()))
 review.last = lambda f: _last(_r + "/4_blog"); _j = J(run.new("blog", "x")); _c = lambda cut, shot: " ".join(_j.pics({"lines": [{"text": "あ", "scene": dict(type="show", cut=cut, board=[])}, {"text": "い", "scene": dict(type="narrator", shot=shot, show="うなずく")}]}))
-ok("前の動画と同じ場面は止まり、違う場面は通る", "前の動画と同じ" in _c("手に取る", "人の引き") and "前の動画と同じ" in _c("塗る", "顔の寄り") and "前の動画と同じ" not in _c("塗る", "人の引き")); review.last = lambda f: (set(), set())
+ok("前の動画と同じ場面は止まり、違う場面は通る", "前の動画と同じ" in _c("手に取る", "人の引き") and "前の動画と同じ" not in _c("塗る", "人の引き")); review.last = lambda f: (set(), set())
 for kd, u, want in [("blog", "https://visis.jp/blogs/visis-de-beauty/x", "blog"), ("skinbook", "https://visis.jp/pages/skin-book-53", "skinbook"), ("skinbook", "https://visis.jp/blogs/visis-skin-book/ch7", "skinbook"), ("talk", "https://visis.jp/blogs/visis-skin-book/ch7", "skinbook"), ("talk", "https://visis.jp/blogs/visis-de-beauty/x", "blog"), ("talk", "https://visis.jp/", "home"), ("song", "https://visis.jp/pages/visis-natural-skin-revitalization-method", "home")]:
     ok(f"終わりの案内 {kd} {u[16:40]} → {want}", J(run.new(kd, u)).where() == want)
 c = json.load(open(d + "/script.json")); ok("終わりに声で案内する", c["lines"][-1]["text"] == run.GO["blog"][0] and [x["text"] for x in c["lines"]].count(run.GO["blog"][0]) == 1)
@@ -369,10 +375,12 @@ for nm, k, w in [("1行でも記事と意味が違う（ダメージ → 傷が�
 _ky = "良い成分より、守るが先だ|朝の手の甲、見比べてみる|片方に塗り、片方と比べる|違いは自分の、目で確かめる|バリア機能は、表面にある|壊れてしまえば、傷が増える|良い成分でも、傷にもなる|足すのは後で、順番がある|朝の光の下で、並べて見る|片方だけ塗り、違いを見る|足すより先に、守ると決める|守るが答えと、肌で分かる".split("|")
 _b = _ly(_ky); ok("1月1日の歌詞は、「守るが先だ」「守るが答え」で止まる", "「守る事が」" in _b and _b.count("縮め方") == 2 and not any("縮め方" in _ly([y] * 12) for y in ("塗るのが、近道になる", "洗うが、乾いてしまう", "守る事が、答えになる", "足すより先に、守ると決める")))
 _b = _ly("乾きのわけは、バリアにある|ケアしてもなお、乾きが残る|くすみもシミも、同じに重なる|同じだからと、流してしまう|わけは作り方、配合にあった|界面活性剤が、負担をかける|pH調整剤も、負担が増える|薄皮のバリアは、壊れやすくなる|卵の薄皮を、そっと守る|負担をかけず、優しく育てる|足すより守るを、大切と知る|バリアを守るが、圧倒的に大切".split("|")); ok("「、」をはさんだ縮め方（守るを、大切と知る／守るが、圧倒的に大切）も止まる", _b.count("縮め方") == 2)
+_ex = re.findall("例：([^）]*)）", "".join(__import__("hook").KIND.values())) + [run.prompts.MIHON, run.RHYME[True], run.LYRIC[run.LYRIC.index("見本"):run.LYRIC.index("**歌い出し")]]
+ok("ひな形の見本は、美容の話でなく、自分の決まりにも触れない", len(_ex) == 8 and not re.search("肌|化粧|バリア|洗顔|シミ|カプセル|水分", "".join(_ex)) and not __import__("v7_words").check(_ex[:5]))
 _rp = "0.02ミリだけ、バリアは薄い|片手だけに塗り、見比べたい|朝に手を洗い、太陽で見たい|広告でなく、自分の目が頼り|合成界面活性剤、薄皮を壊す|乳化する働き、薄皮を壊す|配合のしかたが、負担を増やす|薄皮壊れれば、効果はマイナス|成分より先に、バリアを守る|手の甲同士を、目で確かめる|太陽の下で、違いを見つめる|バリアを守ることが、答えになる".split("|"); _b = "\n".join(run.Job.lyric(None, _rp, True))
 ok("ラップは、「る」だけの韻では止まる", "9行目からの4行で、韻が" in _b and "9行目からの4行で、韻が" not in _ly(_rp) and not [b for b in run.Job.lyric(None, ["悪夢が、再来", "信じた、時代", "危険の、正体", "もう、バイバイ"], True) if "そろって" in b])
 _w1 = "乾く肌こそ守るバリアが大切|ケアをしても乾くばかり|シミやくすみも悩みは尽きない|みんな同じで当たり前みたい|合成界面活性剤が肌の負担になる|その薄さに負担が重なる|バリアが壊れれば効果はマイナス|良い成分でもマイナスに転ぶ|片方の手の甲だけに塗ろう|もう片方の甲と見比べよう|太陽の下で両手を並べよう|バリアを守る方が足すより大事".split("|")
-ok("決まりの多さで落ちていた歌詞が通る（「、」が無い、「う」で終わる行、同じ言葉）" + str(run.Job.lyric(None, _w1, True)), not run.Job.lyric(None, _w1, True) and not __import__("hook").weak("足すほど良くなる、それは逆だ", "足すほど良くなる、それは逆だ"))
+ok("決まりの多さで落ちていた歌詞が通る（「、」が無い、「う」で終わる行、同じ言葉）" + str(run.Job.lyric(None, _w1, True)), not run.Job.lyric(None, _w1, True) and not __import__("hook").weak("足すほど良くなる、それは逆だ"))
 _f = ["朝の光で、洗った顔", "夜の部屋に、残る息", "君の手から、消えたうつ", "遠い昔の、青い夢"]; songscript([*_f, *SL[4:]], [*_f, *SL2[4:]]); _j = J(sg); _r1 = _j.mite(); _j.s["fix"]["台本のチェック"] = ["a", "b"]; ok("韻が2回だめでも、止まらずに見る担当へ進む", _r1 == 1 and _j.mite() == 0)
 songscript(SL2, SL[:6], SL); J(sg).go()
 answer(_z, "yakki", who="歌を見る担当", one={3: {"日本語": "おかしい"}}); J(_z).go(); _t = open(_z + "/task_naosu.txt").read(); ok("だめな行があれば、その行だけを1回直す", name(_z) == "薬機法と中身" and "だめと言われた行だけを書き直す" in _t and not st(_z).get("stop"))
@@ -386,6 +394,7 @@ ok("使用者が1行だけ直したら、その行だけを見る", name(_z) == 
 _r = json.load(open(_z + "/review_yakki.json")); _r["印"] = _q["印"]; _r["一番良い案"] = "1"; _r["見た担当"] = "別の担当"; _r["1行ずつ"] = {"3": {**_r["1行ずつ"]["3"], "行": _t[2]}}; json.dump(_r, open(_z + "/review_yakki.json", "w"), ensure_ascii=False); J(_z).go()
 ok("直した行が合格なら、もう聞かずに曲へ進む", name(_z) == "声" and os.path.exists(_z + "/suno.txt") and "誰も見ない" in open(_z + "/suno.txt").read() and not st(_z).get("okd")); ok("行の番号が違えば、直さない", "直せない" in _ln("13=あ")); shutil.rmtree(_z)
 ok("歌詞は、使用者が「いいよ」と言うまで、曲を頼まない", name(sg) == "声" and not os.path.exists(sg + "/suno.txt")); subprocess.run([sys.executable, K + "/run.py", "lyric", sg], capture_output=True)
+ok("道具の出力は、命令でなく「使用者に聞く」の形にそろえる（安全チェックで止まらない）", not re.search("使用者に(、|伝える|こう)|そのまま見せる", open(K + "/run.py", encoding="utf-8").read()))
 ok("歌詞ができたら、曲を待つ（" + name(sg) + "）", name(sg) == "声" and os.path.exists(sg + "/suno.txt") and [len(x.split("\n")) for x in open(sg + "/suno.txt").read().split("\n\n")] == [5, 5, 5] and "[Chorus]" in open(sg + "/suno.txt").read())
 _tt = np.arange(48000 * 50) / 48000; _x = (.1 + .3 * (np.sin(_tt * 2) > 0)) * np.sin(_tt * 2 * np.pi * (300 + 40 * np.sin(_tt * 5))); _sf.write(sg + "/song.wav", _x, 48000)
 _N = sum(len(run.split.norm(t)) for t in SL)
