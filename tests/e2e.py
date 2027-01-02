@@ -28,7 +28,7 @@ def answer(d, kind, **ch):
     each = {n: {"絵だけ見ると": "手が動く所", "文の意味": "同じ", "同じ": "いいえ" if n in ch.get("no", {}) else "はい"} for n in q["答え方"].get("場面ごと", {})}
     sl = review.verses(kind, d).get(ch.get("best", "2")) or list(review.verses(kind, d).values() or [[]])[-1]
     one = {str(i): {"行": x, "記事の文": "元の記事の文です。", "記事の意味": "a", "行の意味": "b", "同じ": "はい", "強さ": "同じ", "日本語": "ふつう", **ch.get("one", {}).get(i, {})} for i, x in enumerate(sl, 1)}
-    wd = {n: {"文": x, "聞こえ方": "何がどうなるか", "通じる": "いいえ" if n in ch.get("lost", ()) else "はい"} for n, x in review.words(kind, d).items()}
+    wd = {n: {"文": x, "聞こえ方": "何がどうなるか", "前から": "切れている" if n in ch.get("cut", ()) else "だから", "通じる": "いいえ" if n in ch.get("lost", ()) else "はい"} for n, x in review.words(kind, d).items()}
     json.dump({"印": q["印"], "1文ずつ": wd, "直し": ch.get("fix", []), "1行ずつ": one, "記事の一番言いたい事": {"先に": "a", "記事の文": ch.get("top", "成分は多い順に書きます。")}, "歌の言いたい事": {"1文で": "成分表", "記事と同じ": ch.get("same", "はい")}, "見た担当": ch.get("who", "確かめる担当"), "一番良い案": ch.get("best", "2"), "結果": r, "場面ごと": each, "場面の直し": ch.get("no", {}), "わけ": "", "場面の顔": {n: ch.get("face", {}).get(n, []) for n in q["答え方"].get("場面の顔", {})}, "要約": {"A": "成分表の話", "B": "成分表の見方"}}, open(f"{d}/review_{kind}.json", "w"), ensure_ascii=False)
 def seen(d, no=(), who="場面を見る担当"):
     """歌の場面を、絵の前に見比べる答え"""
@@ -48,6 +48,8 @@ z = J(e).scenes([i * 3.5 for i in range(8)], 28, run.CLIP_MAX); o = [y for x in 
 ok(f"長い場面は自動で分ける {[round(s['end'] - s['start'], 1) for s in z]}", all(s["end"] - s["start"] <= 8 for s in z) and all(a["end"] == b["start"] for a, b in zip(z, z[1:])) and z[-1]["end"] == 28 and len({y["still"] for y in o[:3]}) == 3)
 import split; sys.path.insert(0, K + "/checks"); import v4_breaks, v11_glyph
 import board, photo, numpy as np, cv2
+_lk = lambda do: run.prompts.look("blog", [{"text": "血糖の波は変わります。", "scene": {"type": "show", "cut": "しくみ", "do": do}}])
+ok("しくみに、線のグラフは描かせない", _lk("血糖が急に高く上がる線と、緩やかに上がる線の2つを並べる") and not _lk("血管の中を赤い粒が流れ、白い糖の粒が壁にくっついている"))
 ok("見出しは、顔が無ければ上", board.spot(490, None) == (300, 1)); y, k = board.spot(490, board.face([20, 40])); ok(f"顔にかかる見出しは、顔とテロップの間に置く {y:.0f} {k:.2f}", y > 40 * 19.2 and y + 490 * k <= 1251); ok("顔が大きすぎて置けない時は、作り直し", board.spot(490, board.face([12, 62])) is None)
 im = cv2.GaussianBlur(np.random.default_rng(1).integers(0, 255, (1920, 1080, 3), np.uint8), (0, 0), 12); im = cv2.normalize(im, None, 0, 255, cv2.NORM_MINMAX); fr = cv2.GaussianBlur(im, (0, 0), 60); fr[480:, 135:945] = cv2.resize(im, (810, 1440))
 ok("ふつうの絵は通す", not photo.framed(im)); ok("縮めて枠に貼った動く絵を見つける", photo.framed(fr))
@@ -412,6 +414,7 @@ ok("歌詞は、使用者が「いいよ」と言うまで、曲を頼まない"
 ok("頼みの文は仕様書の形で、相手のふるまいを縛る言葉を入れない", not re.search("とだけ返す|見直さない|頼みの文は変えず", open(K + "/run.py", encoding="utf-8").read().split('# 頼みの文は、仕様書の形')[0] + open(K + "/run.py", encoding="utf-8").read().split("ME = ", 1)[1]))
 _w = d + "_w"; shutil.copytree(d, _w); _sw = st(_w); _sw["at"] = run.STAGES.index("薬機法と中身"); _sw["ok"] = {}; _sw["swap"] = 0; json.dump(_sw, open(_w + "/state.json", "w")); os.remove(_w + "/review_yakki.json"); J(_w).go(); _wr = lambda: review.read("yakki", [_w + "/script.json"], _w, "進める役"); _wt = json.load(open(_w + "/script.json"))["lines"][2]["text"]
 answer(_w, "yakki"); ok("全部の文が通じれば合格", not _wr()); answer(_w, "yakki", lost=("3",)); ok("通じない文に、直した文が無ければ、見た事にしない", "直した文が無い" in _wr()[0])
+answer(_w, "yakki", cut=("3",)); ok("前の文と話が切れた文も、直した文が無ければ、見た事にしない", "直した文が無い" in _wr()[0])
 answer(_w, "yakki", lost=("3",), fix=[{"今の文": _wt, "新しい文": "だから成分表は、量が多い最初の方だけを見ます。"}]); _wb = _wr(); _jw = J(_w); _jw.st_薬機法と中身(); ok("聞いて何の事か分からない文は止まり、言い直した文に入れ替わって進む " + str(_wb), any(b.startswith("つながり") and "何の事か分からない" in b for b in _wb) and "量が多い最初の方" in open(_w + "/script.json").read())
 shutil.rmtree(_w)
 _gv = run.Job(sg); ok("長い頼みの文は、画面に出さずにファイルに置く", "秘密の文" not in _gv.give("x", "秘密の文") + _gv.give("review_x", "秘密の文", see=True) and "秘密の文" in open(sg + "/task_x.txt").read() and "task_review_x.txt" in _gv.give("review_x", "秘密の文", see=True)); os.remove(sg + "/task_x.txt"); os.remove(sg + "/task_review_x.txt")
