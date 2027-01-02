@@ -17,7 +17,7 @@ ROOM = {"白と木": "清潔で明るい朝の部屋。色は白、うすい青�
 BEAUTY = "VISISという化粧品ブランドの、美容の動画。"   # 人の場面には付けない：化粧品の話を足すと、頼んでいないコットンや容器を手に持つ
 # 絵の感じ：設定の look を、全部の場面に同じように付ける。名前: (全体の感じ, 肌や細胞などのしくみの描き方)。ここに無い言葉（水彩画など）は、そのまま使う
 LOOK = {"模型": ("本物の部屋と本物の人の写真。肌や体の中のしくみだけ、やさしい色の立体の模型", "やさしい色の立体の模型"),
-        "リアル": ("本物をカメラで近くから撮った写真。肌はきめ、水はつや、細胞は透きとおった感じまで、本物らしい質感", "本物らしい質感の立体")}
+        "リアル": ("本物をカメラで近くから撮った写真。肌はきめ、水はつや、細胞は透きとおった感じまで、本物らしい質感", "生の肉やむけた皮には見えない、半分透きとおって光る、図鑑の絵のようにきれいな立体")}
 PEOPLE, WORKS, HANDS = "人の場面", "しくみ", "手元"                                              # 型に無い話は、何でもこれで見せる。do に、誰かが暮らしの中でしている事を書く
 # 「しくみ」の書き方の見本。肌や化粧品の話にすると、そのまま写されて、何の話でも同じ絵になる（1月1日：「バリアは薄い」の絵が、見本の丸いカプセルになった）
 MIHON = "畑の土を縦に切った断面。上の薄い層だけが乾いてひび割れ、下の厚い層は水を含んで黒い"
@@ -87,7 +87,7 @@ def order(kind, i, sc, st):
     still = BASE + LOW + WORLD + (PLAIN if plain else f"背景：{ROOM.get(room, room)}。どの場面も、この色と光にそろえる。") + spot + ("" if cut or fig else BEAUTY) + (show if people else SCENE[t].format(show=show, who=who)) + (f"撮り方：{SHOT[sc['shot']][1]}" if sc.get("shot") in SHOT and not cut and not fig else "") + thing + back + person + ("" if cut or fig else "場所：机の上。" if sc.get("shot") == "真上から" else place)
     if t == "show" and sc.get("say"):                            # 話す言葉を、絵を描く人に渡す。渡さないと、話と合わない、どこかで見た絵になる（1月2日）
         still += f"この絵で伝える言葉：「{sc['say']}」。絵だけを見て、この意味が分かるようにする。この言葉を、字では書かない。"
-    still += f"絵の感じ：{whole}。どの場面も、この同じ感じにそろえる。血や、生々しい傷は描かない。"
+    still += ("" if plain and st.get("look") in (None, *LOOK) else f"絵の感じ：{whole}。どの場面も、この同じ感じにそろえる。") + "血や、生々しい傷は描かない。"   # しくみの絵は、上に model を書いてある。「本物の写真」と書くと、生の肉のような絵になる（1月2日）
     return {"no": i + 1, "type": t, "hard": t in HARD, "still": still,
             "fig": int(fig) if fig else 0, "motion": ((s_ + "。" if (s_ := str(sc.get("move") or "").strip("。")) else cut[2]) if cut else sc["move"] + "形は変えない。" if fig else MOVE[t].format(who=who)) + STILL,
             "sec": round(sc["end"] - sc["start"], 2)}
