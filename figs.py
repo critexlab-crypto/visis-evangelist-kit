@@ -12,14 +12,22 @@ def pick(html):
     return re.findall(r"""<img[^>]*?\s(?:data-)?src=["']([^"']+)""", html)
 
 
-def names(folder):
-    """記事を読んだ時に figs.txt へ書いた、その記事の絵の住所。前もって登録はしない"""
-    p, out = os.path.join(folder, "figs.txt"), []
-    for u in open(p, encoding="utf-8").read().split() if os.path.exists(p) else []:
+def wash(urls):
+    """記事の図の住所だけを残す（よその絵、飾り、重なりを外す）。10枚まで"""
+    import shelf
+    out = []
+    for u in urls:
         m = re.search(r"(?:cdn\.shopify\.com/s/files/1/0733/5880/3093|visis\.jp/cdn/shop)/((?:files|articles)/[^?\s\"')]+\.(?:jpe?g|png|webp))", u, re.I)
-        if m and CDN + m.group(1) not in out:
-            out.append(CDN + m.group(1))
+        u = CDN + m.group(1) if m else u if u.startswith(shelf.URL) else None
+        if u and u not in out:
+            out.append(u)
     return out[:10]
+
+
+def names(folder):
+    """記事を読んだ時に figs.txt へ書いた、その記事の図の住所。前もって登録はしない"""
+    p = os.path.join(folder, "figs.txt")
+    return wash(open(p, encoding="utf-8").read().split() if os.path.exists(p) else [])
 
 
 def load(url):

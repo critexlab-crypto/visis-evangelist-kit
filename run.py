@@ -42,7 +42,7 @@ def guard(a):
 
 if __name__ == "__main__":
     guard(sys.argv[1:])
-import align, figs, hook, join, photo, prompts, review, settings, split, voice
+import align, figs, hook, join, photo, prompts, review, settings, shelf, split, voice
 import v1_kind, v7_words, v8_names, v9_source, v11_glyph
 
 WORK = os.environ.get("VISIS_WORK", os.path.join(HERE, "work"))
@@ -192,15 +192,10 @@ class Job:
         """元の記事の本文を article.txt に置く。台本の1文ずつを、これと見比べる"""
         if not (os.path.exists(self.p("article.txt")) and os.path.exists(self.p("figs.txt"))):
             try:
-                import html, urllib.request
-                q = urllib.request.Request(self.s["source"], headers={"User-Agent": "Mozilla/5.0"})
-                h = urllib.request.urlopen(q, timeout=240).read().decode("utf-8", "replace")
-                m = re.search(r"(?s)<article.*?</article>", h) or re.search(r"(?s)<main.*?</main>", h)
-                h = re.sub(r"(?s)<(script|style|svg|nav|form).*?</\1>", "", m.group() if m else h); pics = figs.pick(h)
-                h = html.unescape(re.sub(r"[ \t]+", " ", re.sub(r"<[^>]+>", "", re.sub(r"(?i)<(br|/p|/h\d|/li|/tr|/td|/th|/div)[^>]*>", "\n", h))))
-                h = re.sub(r"\s*\n\s*", "\n", h).strip()
-                if len(h) < 300:
-                    raise OSError("本文が短い")
+                try:
+                    h, pics = shelf.read(self.s["source"])       # 棚から読めば、visis.jp の許可を待たなくてよい
+                except (OSError, ValueError):
+                    h, pics = shelf.body(shelf.load(self.s["source"]).decode("utf-8", "replace"))
                 open(self.p("article.txt"), "w", encoding="utf-8").write(h); open(self.p("figs.txt"), "w", encoding="utf-8").write("\n".join(pics))
             except (OSError, ValueError):
                 raise Wait(f"記事 {self.s['source']} を browser.open で1回だけ開き、本文だけを、1字も変えずに {self.p('article.txt')} に write で置く。同じページから、本文の中の絵の住所（cdn.shopify.com か visis.jp/cdn の .jpg .png .webp）を、上から順に1行に1つ、{self.p('figs.txt')} に置く（その図を見本に、動画の絵を作る。1つも無ければ「なし」と書く）。両方置いたら go")
@@ -927,19 +922,12 @@ NOTICE = "(完成|修正|更新|公開|開始|追加)しました|お知らせ|�
 
 def articles(kind, word=None):
     """まだこの種類で使っていない記事を3つ。みんなが同じ話にならないように、順番は毎回変える"""
-    import html, random, urllib.request
-    b = "visis-skin-book" if kind == "skinbook" else "visis-de-beauty"
-    a, keep = [], os.path.join(WORK, f"articles_{b}.json")
-    for p in (1, 2, 3):                                          # 1ページに30本ずつ
-        for turn in range(2):                                    # Muse は、使用者が「許可する」を押すまで待たせるので、長く待つ。1回の失敗で、使用者に住所（URL）を貼らせない（1月2日）
-            try:
-                t = urllib.request.urlopen(urllib.request.Request(f"https://visis.jp/blogs/{b}.atom?page={p}", headers={"User-Agent": "Mozilla/5.0"}), timeout=240).read().decode("utf-8", "replace"); break
-            except OSError:
-                t = ""; time.sleep(3 * turn)
-        n = [(html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", n)).strip(), u) for e in re.findall(r"(?s)<entry>.*?</entry>", t) for n in re.findall(r"(?s)<title>(.*?)</title>", e)[:1] for u in re.findall(r'<link[^>]*href="([^"]+)"', e)[:1]]
-        if not set(n) - set(a):
-            break
-        a += [x for x in n if x not in a]
+    import random
+    keep = os.path.join(WORK, f"articles_{shelf.BLOG.get(kind, shelf.BLOG['blog'])}.json")
+    try:
+        a = shelf.titles(kind if kind in shelf.BLOG else "blog")
+    except (OSError, ValueError):
+        a = []
     if a:
         jsave(a, keep)
     elif os.path.exists(keep):                                   # つながらない時は、前に取れた一覧を使う
