@@ -48,6 +48,9 @@ z = J(e).scenes([i * 3.5 for i in range(8)], 28, run.CLIP_MAX); o = [y for x in 
 ok(f"長い場面は自動で分ける {[round(s['end'] - s['start'], 1) for s in z]}", all(s["end"] - s["start"] <= 8 for s in z) and all(a["end"] == b["start"] for a, b in zip(z, z[1:])) and z[-1]["end"] == 28 and len({y["still"] for y in o[:3]}) == 3)
 import split; sys.path.insert(0, K + "/checks"); import v4_breaks, v11_glyph
 import board, photo, numpy as np, cv2
+_s3 = lambda c: [{"text": "あ" * i, "scene": {"type": "show", "cut": x, "place": f"庭{i}", "do": f"汗のつぶが肌の上に{i}つ並んで光っている"}} for i, x in enumerate(c, 1)]
+ok("しくみの絵は、続けて2つまで", any("3つ続いて" in b for b in run.prompts.look("blog", _s3(["しくみ"] * 3))) and not any("3つ続いて" in b for b in run.prompts.look("blog", _s3(["しくみ", "しくみ", "手元", "しくみ"]))))
+_b = run.prompts.order("blog", 0, {"type": "show", "cut": "手元", "do": "腕をシャワーで流している手", "start": 0, "end": 3}, {"character": "女性", "back": "夕方の居間"})["still"]; ok("手元の絵の場所は、設定の部屋でなく、その動きをする所", "背景：その動きを、ふだんする所" in _b and "背景：夕方の居間" not in _b)
 _lk = lambda do: run.prompts.look("blog", [{"text": "血糖の波は変わります。", "scene": {"type": "show", "cut": "しくみ", "do": do}}])
 ok("しくみに、線のグラフは描かせない", _lk("血糖が急に高く上がる線と、緩やかに上がる線の2つを並べる") and not _lk("血管の中を赤い粒が流れ、白い糖の粒が壁にくっついている"))
 ok("見出しは、顔が無ければ上", board.spot(490, None) == (300, 1)); y, k = board.spot(490, board.face([20, 40])); ok(f"顔にかかる見出しは、顔とテロップの間に置く {y:.0f} {k:.2f}", y > 40 * 19.2 and y + 490 * k <= 1251); ok("顔が大きすぎて置けない時は、作り直し", board.spot(490, board.face([12, 62])) is None)
