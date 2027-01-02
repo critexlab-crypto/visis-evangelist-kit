@@ -84,7 +84,7 @@ def order(kind, i, sc, st):
     plain = fig or sc.get("cut") == WORKS and cut
     if plain:                                                    # 大きく写す絵に、小さく写す言葉を混ぜない
         thing = ""; spot = "一番大事な所は、画面の真ん中より下。その上は、背景の色だけにする。" if sc.get("board") or sc.get("head") else "一番大事な所は、画面の真ん中。"
-    still = BASE + LOW + WORLD + (PLAIN if plain else f"背景：{ROOM.get(room, room)}。どの場面も、この色と光にそろえる。") + spot + ("" if cut or fig else BEAUTY) + (show if people else SCENE[t].format(show=show, who=who)) + (f"撮り方：{SHOT[sc['shot']][1]}" if sc.get("shot") in SHOT and not cut and not fig else "") + thing + back + person + ("" if cut or fig else "場所：机の上。" if sc.get("shot") == "真上から" else place)
+    still = BASE + LOW + WORLD + (PLAIN if plain else f"背景：{sc.get('place') or 'その動きを、ふだんする所（流す、洗うなら浴室か洗面台）'}。そこにふだんある物だけを写す。色と光の感じだけ、ほかの場面（{ROOM.get(room, room)}）に似せる。" if cut else f"背景：{ROOM.get(room, room)}。どの場面も、この色と光にそろえる。") + spot + ("" if cut or fig else BEAUTY) + (show if people else SCENE[t].format(show=show, who=who)) + (f"撮り方：{SHOT[sc['shot']][1]}" if sc.get("shot") in SHOT and not cut and not fig else "") + thing + back + person + ("" if cut or fig else "場所：机の上。" if sc.get("shot") == "真上から" else place)
     if t == "show" and sc.get("say"):                            # 話す言葉を、絵を描く人に渡す。渡さないと、話と合わない、どこかで見た絵になる（1月2日）
         still += f"この絵で伝える言葉：「{sc['say']}」。絵だけを見て、この意味が分かるようにする。この言葉を、字では書かない。"
     still += ("" if plain and st.get("look") in (None, *LOOK) else f"絵の感じ：{whole}。どの場面も、この同じ感じにそろえる。") + "血や、生々しい傷は描かない。"   # しくみの絵は、上に model を書いてある。「本物の写真」と書くと、生の肉のような絵になる（1月2日）
@@ -96,6 +96,10 @@ def order(kind, i, sc, st):
 def look(kind, lines):
     """台本の場面分けの決まり（4種類とも同じ）。だめな所の一覧を返す。1文ごとに、画面に何を見せるかを決めてあるか"""
     bad, before, been, used = [], None, None, set()
+    row = [(i, x["scene"]) for i, x in enumerate(lines, 1) if x.get("scene")]
+    inside = [s.get("type") == "show" and bool(s.get("fig") or s.get("cut") == WORKS) for _, s in row]
+    if kind != "song":
+        bad += [f"{row[n][0]}文目: 体の中やしくみの絵が3つ続いて、同じ絵に見える。この文の話を「人の場面」か「手元」で見せる（例：運動の話 → 走っている人）" for n in range(2, len(row)) if all(inside[n - 2:n + 1])]
     for i, x in enumerate(lines, 1):
         s, t = x.get("scene") or {}, x["text"]
         if x.get("same") and i > 1:                              # 見る担当の直しで2文に分けた続き：前の文と同じ絵のまま話す
