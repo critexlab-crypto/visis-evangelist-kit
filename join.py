@@ -18,7 +18,7 @@ def dur(p):
 
 def clip(path, n, slow=1):
     """縦長に合わせて、ちょうどn枚。足りなければ止める（最後の絵を伸ばさない）。"""
-    late = f"setpts={n / FPS / dur(path) * 1.01:.4f}*PTS," if slow > 1 and dur(path) < n / FPS + .04 <= dur(path) * slow + .04 else ""   # 歌の長い場面は、少しだけゆっくりにして合わせる
+    late = f"setpts={n / FPS / dur(path) * 1.01:.4f}*PTS," if slow > 1 and dur(path) < n / FPS + .04 <= dur(path) * slow + .04 else ""   # 長い場面は、少しだけゆっくりにして合わせる
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-i", path, "-an", "-vf", f"{late}fps={FPS},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}",
                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
     try:
@@ -56,7 +56,7 @@ def join(scenes, clips, voice, subs, card, colors, out, bgm=None, soft=(), song=
         for i, (s, c) in enumerate(zip(scenes, clips)):
             end = total if i == len(scenes) - 1 else round(s["end"] * FPS)
             was, first = last if near(n / FPS) else None, n
-            for f in clip(c, end - n, SLOW if song else 1):
+            for f in clip(c, end - n, SLOW):
                 if was is not None and n - first < 9:
                     a_ = (n - first + 1) / 10; f = (was * (1 - a_) + f * a_).astype(np.uint8)
                 last = f.copy() if n == end - 1 else last

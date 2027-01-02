@@ -222,7 +222,7 @@ def sheet(files, out, shots=1):
 
 
 def left(rows, old, new):
-    """言い換えで消えた言葉が残っている行を、画面の字（board、key）からも外す"""
+    """言い換えで消えた言葉が残っている行を、画面の字（board）からも外す"""
     gone = [w for w in re.findall(r"[一-龥々]+|[ァ-ヴー]{2,}", old) if w not in new]
     return [r for r in rows if not any(w in r for w in gone)]
 
@@ -255,10 +255,7 @@ def swap(script, answer, text=True, pics=True):
             sc = y.get("scene") or {}
             if sc.get("board"):
                 sc["board"] = left(sc["board"], old, "".join(new))
-            if y.get("key"):
-                y["key"] = (left([y["key"]], old, "".join(new)) or [""])[0]
-                y.update({} if y["key"] else {"swap": True})
-            c["lines"][at[0]:at[0] + 1] = [{**y, "text": t} if i == 0 else {"text": t, "from": y.get("from", ""), "same": True, "swap": True} for i, t in enumerate(new)]
+            c["lines"][at[0]:at[0] + 1] = [{**y, "text": t} if i == 0 else {"text": t, "from": y.get("from", ""), "same": True} for i, t in enumerate(new)]
         elif old in (c["title"].strip(), c["caption"].strip()):
             k = "title" if old == c["title"].strip() else "caption"
             c[k] = "".join(new)

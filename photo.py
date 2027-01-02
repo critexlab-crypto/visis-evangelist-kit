@@ -45,17 +45,6 @@ def make(name, sec, clip, still):
     im = base(get(name)); Image.fromarray(im).save(still); move(im, sec, clip)
 
 
-def fill(path):
-    """画面いっぱいに合わせた絵"""
-    return np.asarray(ImageOps.fit(Image.open(path).convert("RGB"), (W, H)))
-
-
-def panel(path, sec, clip):
-    """字の板の場面の、後ろの絵。前の場面の絵を大きくぼかす。どんな背景の設定でも、色が前の場面とそろう"""
-    s = cv2.GaussianBlur(cv2.resize(fill(path), (135, 240), interpolation=cv2.INTER_AREA), (0, 0), 9)
-    move(cv2.resize(s, (W, H), interpolation=cv2.INTER_CUBIC), sec, clip)
-
-
 def framed(im):
     """縮めた絵を、ぼかした絵の上に貼った物（左右の同じ所に、まっすぐな縦の線がある）。作り直せない時に、手で付けた事がある（1月2日）"""
     g = cv2.resize(im, (270, 480), interpolation=cv2.INTER_AREA).mean(axis=2)[190:]

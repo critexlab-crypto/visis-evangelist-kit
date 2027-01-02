@@ -41,7 +41,7 @@ class Board:
             for_ = s.get("board") or []
             at = [next((x["start"] for x in subs if s["start"] <= x["start"] < s["end"] and (t in x["text"] or x["text"][:4] in t)), None) for t in for_]
             if for_:
-                b = self.draw(for_); self.d.append((s["start"], s["end"], at, *b, *((560, 1) if s.get("type") == "panel" else spot(len(b[0]), face(s.get("face"))) or (TOP, 1))))
+                b = self.draw(for_); self.d.append((s["start"], s["end"], at, *b, *(spot(len(b[0]), face(s.get("face"))) or (TOP, 1))))
 
     def draw(self, lines):
         h = LINE * len(lines) + 80

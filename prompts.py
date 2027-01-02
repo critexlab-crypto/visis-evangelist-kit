@@ -98,6 +98,8 @@ def look(kind, lines):
     bad, before, been, used = [], None, None, set()
     row = [(i, x["scene"]) for i, x in enumerate(lines, 1) if x.get("scene")]
     inside = [s.get("type") == "show" and bool(s.get("fig") or s.get("cut") == WORKS) for _, s in row]
+    if kind in ("blog", "skinbook") and len(row) > 1 and inside[-1]:
+        bad.append(f"{row[-1][0]}文目: 最後は今日やる事なので、体の中の絵でなく、人がそれをしている所（「手元」か「人の場面」）を見せる。家ですぐできる動きが無い文（〜を見てください、大切です、など）なら、動きのある文に変える")
     if kind != "song":
         bad += [f"{row[n][0]}文目: 体の中やしくみの絵が3つ続いて、同じ絵に見える。この文の話を「人の場面」か「手元」で見せる（例：運動の話 → 走っている人）" for n in range(2, len(row)) if all(inside[n - 2:n + 1])]
     for i, x in enumerate(lines, 1):
@@ -163,7 +165,7 @@ def look(kind, lines):
 
 
 def orders(kind, scenes, st, per_chat=6):
-    o = [order(kind, i, s, st) for i, s in enumerate(scenes) if s["type"] != "panel"]   # 字の板だけの場面は、プログラムが作る
+    o = [order(kind, i, s, st) for i, s in enumerate(scenes)]
     for x, y in zip(o, o[1:]):                                   # 長い場面を分けた続き：同じ人と場所のまま、距離だけ変える
         if scenes[y["no"] - 1].get("type") == scenes[x["no"] - 1].get("type") and x["still"].split(CUT)[0] == y["still"]:
             y["still"] += CUT + ("少し引いた絵。" if CUT not in x["still"] or "少し寄った絵。" in x["still"] else "少し寄った絵。")
