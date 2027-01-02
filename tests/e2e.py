@@ -4,7 +4,7 @@ import glob, json, os, re, shutil, subprocess, sys, tempfile, time
 import numpy as np
 from PIL import Image
 K = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-T = tempfile.mkdtemp(); os.environ.update(VISIS_KIT_URL="", VISIS_WORK=T, VISIS_SETTINGS=T + "/s.json", VISIS_CAST=T + "/cast", VISIS_TTS=f"{sys.executable} {K}/tests/tts_stub.py --voice {{voice}} --in {{text}} --out {{out}}")
+T = tempfile.mkdtemp(); os.environ.update(VISIS_KIT_URL="", VISIS_WORK=T, VISIS_SHELF_DIR=T + "/shelf0", VISIS_SETTINGS=T + "/s.json", VISIS_CAST=T + "/cast", VISIS_TTS=f"{sys.executable} {K}/tests/tts_stub.py --voice {{voice}} --in {{text}} --out {{out}}")
 sys.path.insert(0, K)
 import align, post, review, run, settings
 import datetime as D
@@ -358,10 +358,15 @@ _new, _me = T + "/okiba", T + "/mine"; [shutil.copytree(K, x, ignore=shutil.igno
 open(_new + "/data/moto.md", "a").write("\n新しい決まり"); subprocess.run([sys.executable, _new + "/verify.py", "--write"], capture_output=True)
 class _Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
+import tarfile as _tar
+with _tar.open(_new + "/pack.tgz", "w:gz") as _tt: [_tt.add(_sd + "/" + b, "kit-articles/" + b) for b in ("visis-skin-book", "visis-de-beauty")]
 _sv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Q, directory=_new)); threading.Thread(target=_sv.serve_forever, daemon=True).start()
-_en = {**os.environ, "VISIS_KIT_URL": f"http://127.0.0.1:{_sv.server_port}/files.json", "VISIS_WORK": T + "/w2", "no_proxy": "127.0.0.1"}; _run = lambda *a: subprocess.run([sys.executable, _me + "/run.py", *a], capture_output=True, text=True, env=_en)
+_en = {**os.environ, "VISIS_KIT_URL": f"http://127.0.0.1:{_sv.server_port}/files.json", "VISIS_WORK": T + "/w2", "VISIS_SHELF_PACK": "PACK", "VISIS_SHELF_DIR": T + "/shelf2", "no_proxy": "127.0.0.1"}; _en["VISIS_SHELF_PACK"] = _en["VISIS_KIT_URL"].replace("files.json", "pack.tgz"); _run = lambda *a: subprocess.run([sys.executable, _me + "/run.py", *a], capture_output=True, text=True, env=_en)
 _o = _run("nap", "0"); ok("途中の命令は、置き場を見に行かない", _o.returncode == 0 and "新しい決まり" not in open(_me + "/data/moto.md").read())
 _o = _run("new", "blog", S); ok("新しい動画を始める時に、置き場の新しい物に変わる", "自動で取り直しました" in _o.stdout and "新しい決まり" in open(_me + "/data/moto.md").read())
+ok("その時に、記事の棚も丸ごと手元に来る", os.path.exists(T + "/shelf2/visis-skin-book/index.json") and os.path.exists(T + "/shelf2/checked") and glob.glob(T + "/shelf2/visis-skin-book/p-*.jpg"))
+open(_new + "/data/moto.md", "a").write("\n2つ目"); subprocess.run([sys.executable, _new + "/verify.py", "--write"], capture_output=True); _o = _run("new", "blog", S); ok("1週間は、始める時も外を見に行かない", "2つ目" not in open(_me + "/data/moto.md").read() and "取り直しました" not in _o.stdout)
+_o = _run("update"); ok("「新しくして」と言われたら、すぐ新しくなる", "2つ目" in open(_me + "/data/moto.md").read() and "新しくしました" in _o.stdout); os.utime(T + "/shelf2/checked", (1, 1))
 open(_me + "/hook.py", "a").write("#"); _o = _run("nap", "0"); ok("手元の中身が変えられたら、取り直して続ける", _o.returncode == 0 and not open(_me + "/hook.py").read().endswith("#"))
 _sv.shutdown(); _sv.server_close(); _o = _run("new", "blog", S); ok("置き場を見られない時は、古い道具のまま作らずに止まる", _o.returncode == 3 and "許可する" in _o.stdout and "次にする事" not in _o.stdout); _o = subprocess.run([sys.executable, K + "/run.py", "new", "blog", S], capture_output=True, text=True, env={**os.environ, "VISIS_KIT_URL": ""}); ok("「今の道具のままでいい」と言われた時は、進む", "次にする事" in _o.stdout)
 _o = subprocess.run([sys.executable, _me + "/verify.py", "--quick"], capture_output=True, text=True, env=_en); ok("最初の確かめは、置き場につながらなくても通る", "全部合格" in _o.stdout)
