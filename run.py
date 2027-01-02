@@ -53,7 +53,7 @@ STAGES = ["設定", "台本", "台本のチェック", "薬機法と中身", "�
 
 
 # 頼みの文は、仕様書の形で書く（何を、どこに、渡し方）。「〜とだけ返す」「見直さない」のように、相手のふるまいを縛る言葉を並べると、Muse の安全チェックが、怪しい指示と見て止める（1月2日に3回）
-ME = "見る仕事の仕様（1人分）\n"
+ME = "見る仕事の仕様（1人分）\n開き方: 見る物は、同じ返事の中で read を同時に呼んで、全部いっぺんに開く（道具を1回動かすたびに、それまでの全部を読み直すため）\n"
 # 何も付けないと、exec は10秒で裏に回り、終わったかを見に行くたびに全部読み直す（12月25日の52章で14回）
 EXEC = "run.py は時間がかかる事がある。exec の yield_ms は 300000 にすると、終わるまで1回で待てる。"
 
@@ -177,8 +177,8 @@ class Job:
         f = self.p(f"task_{name}.txt"); open(f, "w", encoding="utf-8").write(t)
         # 画面には、置き場所と命令だけを出す。長い頼みの文をそのまま出すと、Muse の安全チェックが、外から紛れ込んだ指示と見て止める事がある（1月2日に2回）。読む量も減る
         if see:
-            return f"[見る担当1人に頼む]\n頼みの文: {f}（担当が読む）\n待つ命令: {cmd} wait {self.d} {name[7:]}（担当を立てるのと同じ返事の中で動かす）"
-        return f"[進める役が自分でする。担当は立てない]\n頼みの文: {f}"
+            return f"[見る担当1人に頼む]\n頼みの文: {f}（担当が読む）\n待つ命令: {cmd} wait {self.d} {name[7:]}（担当を立てるのと同じ返事の中で、exec の yield_ms を 300000 にして動かす）"
+        return f"[進める役が自分でする。担当は立てない]\n頼みの文: {f}" + (f"\n見るファイル: {'、'.join(files)}\n開き方: 頼みの文と見るファイルを、同じ返事の中で read を同時に呼んで、全部いっぺんに開く（道具を1回動かすたびに約10万トークンかかる）" if files else "")
 
     # ---- 1つずつの段 ----
     def st_設定(self):
@@ -668,7 +668,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             no = no if still else self.left(no)
             pick = [o for chat in jload(self.p("orders.json")) for o in chat if o["no"] in no]
             body = "\n".join(f"場面{o['no']:02d} → {self.p(folder, '%02d' % o['no'])}.{'png' if still else 'mp4'}" + ("" if still else f"（{min(o['sec'] + .3, CLIP_MAX):.1f}秒より長く。もとの絵: {self.p('stills', '%02d' % o['no'])}.*）") + (f"（見本に渡す絵 images: {self.p('figs', 'cut_%02d.png' % o['no'])}）" if still and o.get("fig") else "") + f"\n  {o['still'].replace(prompts.BASE + prompts.LOW + prompts.WORLD, '') if still else o['motion'].replace(prompts.STILL, '')}" for o in pick)
-            ref = f"出る人の基準の絵: {self.p('base.png')}（無ければ先に1枚作り、全部の場面の見本にする）" if still else f"作り方: 動画の道具は、{len(no)}本を同時に呼べる（1回の頼みで6本まで）。出来るまで待つ時は {sys.executable} {os.path.join(HERE, 'run.py')} nap 100"
+            ref = f"出る人の基準の絵: {self.p('base.png')}（無ければ先に1枚作り、全部の場面の見本にする）" if still else f"作り方: 動画の道具は、{len(no)}本を同時に呼べる（1回の頼みで6本まで）。出来るまで待つ時は {sys.executable} {os.path.join(HERE, 'run.py')} nap 280"
             same = f"共通（どの場面の文にも、頭に付ける）: {prompts.BASE + prompts.LOW + prompts.WORLD if still else prompts.STILL}\n"
             run = f"{sys.executable} {os.path.join(HERE, 'run.py')}"
             if still and len(no) > MAKE:                         # 絵の道具は、1人の1回の返事で4回まで。3枚ずつ2人に分け、1回ずつ余らせておく
@@ -968,6 +968,7 @@ def start(a):
     except OSError:
         c = []
     suno = f"先に伝える：「歌は、歌詞ができたら、あなたが Suno で曲を作ります。PRに使うので、有料の契約が要ります。無ければ、ブログか肌図鑑にしましょう」\nラップなど、曲の感じを言われたら、先に覚える: {st} style '言われた感じ' song\n" if kind == "song" else ""
+    print("この後は、ここに出る命令とファイルだけで足りる。一式のプログラムや、ほかの動画のフォルダは開かない（道具を1回動かすたびに約10万トークンかかる）")
     print(f"[使用者に聞く]\n{suno}" + ("「どの話にしますか？番号で答えてください」\n" + "\n".join(f"{i}. {n}\n   {u}" for i, (n, u) in enumerate(c, 1)) + f"\n別の話がいいと言われたら、その言葉を入れてもう一度: {me} {settings.KINDS[kind]} 言葉" if c else f"「visis.jp を見る許可のボタンが出ていたら、『許可する』を押してください」\n押してもらったら、同じ命令をもう一度: {me} {' '.join(a)}\nそれでも出ない時だけ: 「作りたい記事のページの住所（URL）を貼ってください」") + f"\n決まったら: {me} {settings.KINDS[kind]} 記事のURL")
     return 0
 
@@ -997,11 +998,11 @@ if __name__ == "__main__":
     if a[0] == "mite":
         sys.exit(Job(a[1]).mite())
     if a[0] == "nap":
-        time.sleep(min(int(a[1]), 110)); print("待った。できた物を置く"); sys.exit(0)
+        time.sleep(min(int(a[1]), 280)); print("待った。できた物を置く"); sys.exit(0)
     if a[0] in ("go", "put", "place", "again"):
         held = lock(a[1])
     if a[0] == "wait" and a[2] == "make":                        # 絵を作る担当の絵が全部そろうまで待って、そのまま次の段へ
-        for _ in range(int(os.environ.get("VISIS_WAIT", 100)) // 2 + 1):
+        for _ in range(int(os.environ.get("VISIS_WAIT", 280)) // 2 + 1):
             if all(f or s["type"] == "panel" for f, s in zip(Job(a[1]).files("stills"), jload(Job(a[1]).p("scenes.json")))):
                 held = lock(a[1]); sys.exit(Job(a[1]).go())
             time.sleep(2)
@@ -1010,7 +1011,7 @@ if __name__ == "__main__":
         t = Job(a[1]).lack(a[2]); print(t + "\n足りない所だけを、今の答えに書き足して、もう一度同じ命令" if t else "そろった。この担当の仕事は、これで終わり"); sys.exit(1 if t else 0)
     if a[0] == "wait":                                           # 見る担当の答えが置かれるまで待って、そのまま次の段へ
         j = Job(a[1]); ask, ans = j.p(f"ask_{a[2]}.json"), j.p(f"review_{a[2]}.json")
-        for _ in range(int(os.environ.get("VISIS_WAIT", 100)) // 2 + 1):
+        for _ in range(int(os.environ.get("VISIS_WAIT", 280)) // 2 + 1):
             try:
                 if jload(ans).get("印") == jload(ask)["印"] and (a[2] == "scenes" or not j.lack(a[2])):   # 書き漏れは、見る担当がその場で足す。足す前に進むと、別の担当がまた全部見直す
                     held = lock(a[1])
