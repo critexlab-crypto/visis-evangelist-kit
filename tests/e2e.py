@@ -49,6 +49,7 @@ ok(f"長い場面は自動で分ける {[round(s['end'] - s['start'], 1) for s i
 import split; sys.path.insert(0, K + "/checks"); import v4_breaks, v11_glyph
 import board, photo, numpy as np, cv2
 _s3 = lambda c: [{"text": "あ" * i, "scene": {"type": "show", "cut": x, "place": f"庭{i}", "do": f"汗のつぶが肌の上に{i}つ並んで光っている"}} for i, x in enumerate(c, 1)]
+ok("最後の今日やる事は、体の中の絵にしない", any("今日やる事なので" in b for b in run.prompts.look("blog", _s3(["手元", "しくみ"]))) and not any("今日やる事なので" in b for b in run.prompts.look("blog", _s3(["しくみ", "手元"]))))
 ok("しくみの絵は、続けて2つまで", any("3つ続いて" in b for b in run.prompts.look("blog", _s3(["しくみ"] * 3))) and not any("3つ続いて" in b for b in run.prompts.look("blog", _s3(["しくみ", "しくみ", "手元", "しくみ"]))))
 _b = run.prompts.order("blog", 0, {"type": "show", "cut": "手元", "do": "腕をシャワーで流している手", "start": 0, "end": 3}, {"character": "女性", "back": "夕方の居間"})["still"]; ok("手元の絵の場所は、設定の部屋でなく、その動きをする所", "背景：その動きを、ふだんする所" in _b and "背景：夕方の居間" not in _b)
 _lk = lambda do: run.prompts.look("blog", [{"text": "血糖の波は変わります。", "scene": {"type": "show", "cut": "しくみ", "do": do}}])
@@ -239,10 +240,10 @@ for nm, tt, want in [("つなぎ目のチカチカは、自分でつなぎ直す
         if _n[0] == 1: raise run.Bad(f"[不合格] 14 チカチカ\n  × {_t:.1f}秒: 画面がチカッとする（明るさが急に変わる）")
     j.tool = fake; j.s["at"] = run.STAGES.index("チェック3"); j.go(); ok(nm, (j.s.get("soft") and name(e) == "チェック3") if want == "soft" else (os.path.exists(e + "/clips/old_02.mp4") and not os.path.exists(e + "/clips/02.mp4") and name(e) == "動く絵"))
 answer(d, "moved"); J(d).go(); ok("最後まで通る", name(d) == "終わり"); ok("1本目に出た人を、次からも使う", settings.cast("blog") is not None)
-q = run.new("blog", "x"); json.dump({"lines": [{"text": f"{i}番目の文です。", **({"scene": {"type": "show", "show": str(i)}} if i != 1 else {"same": True, "key": "要点の板"})} for i in range(7)]}, open(q + "/script.json", "w")); j = J(q)
+q = run.new("blog", "x"); json.dump({"lines": [{"text": f"{i}番目の文です。", **({"scene": {"type": "show", "show": str(i)}} if i != 1 else {"same": True})} for i in range(7)]}, open(q + "/script.json", "w")); j = J(q)
 ob, od = run.align.build, run.join.dur; run.join.dur = lambda p: 45.0; open(q + "/chunks.json", "w").write("[]")
 run.align.build = lambda *x: ([], [0, 5, 10, 17, 24, 31, 38]); j.st_テロップ()
-z = json.load(open(q + "/scenes.json")); ok("長い場面の後半は字の板になり、動く絵は6本のまま", [s["type"] for s in z] == ["show", "panel"] + ["show"] * 5 and z[1]["board"] == ["要点の板"] and z[1]["say"] == "1番目の文です。" and z[0]["say"] == "0番目の文です。" and z[1]["start"] == 5)
+z = json.load(open(q + "/scenes.json")); ok("長い場面も、字だけの画面に分けずに、同じ絵で最後まで見せる", [x["type"] for x in z] == ["show"] * 6 and z[0]["end"] == 10 and z[0]["say"] == "0番目の文です。1番目の文です。")
 run.align.build = lambda *x: ([], [0, 5, 20, 25, 30, 35, 40])
 try: j.st_テロップ(); r = "進む"
 except run.Bad: r = "止まる"
@@ -264,11 +265,6 @@ j.s["used0"] = j.used() - 5; r = ""
 try: j.left([3, 4])
 except run.Wait as x: r = str(x)
 ok("残り1本の時に2本は頼まない", "『続けて』" in r and j.left([3]) == [3]); j.s["used0"] = 0
-_I.new("RGB", (720, 1280), (120, 70, 30)).save(q + "/brown.png"); run.photo.panel(q + "/brown.png", 2, q + "/pan.mp4"); subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", q + "/pan.mp4", "-frames:v", "1", q + "/pan.png"]); _c = _I.open(q + "/pan.png").convert("RGB").getpixel((540, 900)); ok("字の板の後ろは、前の場面と同じ色になる", all(abs(x - y) < 12 for x, y in zip(_c, (120, 70, 30))))
-z = json.load(open(q + "/scenes.json")); z[6]["type"] = "panel"; json.dump(z, open(q + "/scenes.json", "w")); [os.path.exists(q + f"/clips/07.mp4") and os.remove(q + "/clips/07.mp4")]
-try: j.st_動く絵()
-except Exception: pass
-ok("字の板は、絵を頼まずにプログラムが作る", os.path.exists(q + "/clips/07.mp4") and not os.path.exists(q + "/stills/07.png"))
 _I.new("RGB", (270, 480), (218, 230, 240)).save(q + "/flat.png"); ok("図をそのまま貼った絵が分かる", run.photo.pasted(q + "/flat.png") and not run.photo.pasted(q + "/stills/03.png"))
 import f3_still, f0_video
 z = [dict(type="narrator", shot="顔の寄り", show="容器を手に持つ", start=0, end=2), dict(type="show", show="容器を並べる", shot="真上から", place="洗面所", start=2, end=4)]; oz = [q["still"] for b in run.prompts.orders("blog", z, {"character": "女性"}) for q in b]
@@ -306,7 +302,6 @@ def ft(lines, want, nm, **k):
     if k.get("same"): c["lines"][1]["same"] = True
     for x, f in zip(c["lines"], k.get("frm", [])): x["from"] = f
     b = "\n".join(j.facts(c)); ok(f"{nm} → {'止まる' if b else '通す'}", (want in b) if want else not b)
-ft([("あいう。", L[0][1]), ("かきく。", None)], "key が無い", "同じ絵で話す文に要点が無い", same=1)
 ft([("あ" * 5, SH("好きな絵"))], "絵の型（cut）が無い", "絵を自由に書いた")
 ft([("ラメラという層です。", L[0][1]), ("脂質の事です。乳化の事です。", L[1][1])], "多い", "むずかしい言葉が3つ"); ft([("体温が0.5度上がるだけで、肌は乾きます。", L[0][1])], None, "小数はそのまま言える"); ft([("SLSで下がりました。", L[0][1])], "分からない略号", "英字の略号"); ft([("VISISのNo.0は、ナンバーゼロです。", L[0][1])], None, "VISISとNo.0")
 ft(L, None, "記事にある文だけの台本"); ft(L, "元の記事に無い文", "記事に無い文を元にした", frm=["記事に無い、作った文です"]); ft(L, "元の記事に無い文", "元の文が短すぎる", frm=["成分"])
