@@ -56,6 +56,20 @@ def panel(path, sec, clip):
     move(cv2.resize(s, (W, H), interpolation=cv2.INTER_CUBIC), sec, clip)
 
 
+def framed(im):
+    """縮めた絵を、ぼかした絵の上に貼った物（左右の同じ所に、まっすぐな縦の線がある）。作り直せない時に、手で付けた事がある（1月2日）"""
+    g = cv2.resize(im, (270, 480), interpolation=cv2.INTER_AREA).mean(axis=2)[190:]
+    d = (np.abs(g[:, 2:] - g[:, :-2]) > 8).mean(axis=0)
+    e = lambda x: d[x - 2:x + 3].max()
+    return any(min(e(x), e(267 - x)) > .4 and max(d[2:x - 4].mean(), d[272 - x:266].mean()) < .1 * d[x + 3:265 - x].mean() for x in range(12, 90))   # 線の外だけが、のっぺりしている
+
+
+def first(path):
+    """動く絵の、最初のコマ"""
+    v = cv2.VideoCapture(path); ok, im = v.read(); v.release()
+    return im if ok else None
+
+
 def pasted(path):
     """同じ1色が広く続く絵＝記事の図を、描き直さずに貼っただけ"""
     im = np.asarray(Image.open(path).convert("RGB").resize((270, 480), Image.NEAREST)).reshape(-1, 3)

@@ -16,8 +16,9 @@ HOW = SHOWN + "「〜ない」の文は、その言葉のままの姿（届き�
 NOT = re.compile("なければ|なきゃ|なくて|ない(?!ん?です?か)|じゃありません|ません(?!か)|やめ|止め|ずに|控え|減ら")   # 打ち消しの文。プログラムが印を付ける
 
 
+FACE = "字と顔が重ならない"                                      # 見る担当は顔の高さだけ答え、字の置き場はプログラムが決める
 ITEMS = {"yakki": ["効き目", "病気や悩み", "約束", "ほかの会社", "中身", "つながり", "フック", MEAN],
-         "stills": ["テロップの所に顔や口が無い", "基準の絵（一覧の BASE）と、どの場面も同じ人（顔、髪、年齢、絵の感じ）", "商品の場面だけ、商品の形と色と字が写真と同じ（ほかの場面の入れ物や紙は、無地でよい。商品の場面が1つも無い動画は、合格と答える）", "手や体がおかしくない", "絵の中に、文字化けや変な字が無い（容器の裏の細い横線は、字でなくてよい）", CLEAR, "白紙の紙や表、もやで消えた所が無い（裏を見せる場面で、容器の裏が真っ白でない。容器が透明でない。どの場面も同じ容器）"],
+         "stills": ["基準の絵（一覧の BASE）と、どの場面も同じ人（顔、髪、年齢、絵の感じ）", "商品の場面だけ、商品の形と色と字が写真と同じ（ほかの場面の入れ物や紙は、無地でよい。商品の場面が1つも無い動画は、合格と答える）", "手や体がおかしくない", "絵の中に、文字化けや変な字が無い（容器の裏の細い横線は、字でなくてよい）", CLEAR, "白紙の紙や表、もやで消えた所が無い（裏を見せる場面で、容器の裏が真っ白でない。容器が透明でない。どの場面も同じ容器）"],
          "moved": ["テロップが顔や口に重ならない", "人物が変わらない", "語り部の口が、話すように動いていない（声とずれて見えるので、閉じたままが正しい。歌と受け答え型は動いてよい）", "絵の中に、文字化けや変な字が無い（容器の裏の細い横線は、字でなくてよい）", CLEAR]}
 
 
@@ -83,10 +84,31 @@ def items(kind, each):
     return [MEAN if i == CLEAR and each else i for i in ITEMS[kind] if i != MEAN or each]
 
 
+def nums(paths):
+    return [str(int(os.path.basename(p)[:2])) for p in paths]
+
+
+def faces(folder):
+    """見る担当が答えた、場面の番号ごとの顔の [上, 下]（%）"""
+    p = os.path.join(folder, "review_stills.json")
+    return json.load(open(p, encoding="utf-8")).get("場面の顔") or {} if os.path.exists(p) else {}
+
+
+def over(folder):
+    """字が顔にかかって、よける所も無い場面"""
+    import board
+    a, out = faces(folder), []
+    for i, s in enumerate(json.load(open(os.path.join(folder, "scenes.json"), encoding="utf-8")), 1):
+        y = a.get(str(i))
+        if y and (y[0] < 73 and y[1] > 66 or (h := board.high(s)) and not board.spot(h, board.face(y))):
+            out.append(f"場面{i:02d} は、顔が大きすぎるか低すぎて、字を置く所が無い。顔をもっと小さく、画面の真ん中に")
+    return out
+
+
 def ask(kind, paths, folder, extra=()):
     each, song = shows(kind, folder), verses(kind, folder)
     q = {"見る人": "台本や絵を作ったのとは別の、新しい担当", "渡すファイル": [os.path.abspath(p) for p in paths] + ([os.path.join(HERE, "checks", "review_yakki.md")] if kind == "yakki" else []), "一緒に渡す物": list(extra), "印": mark(paths), **({"言っていい効き目": json.load(open(os.path.join(HERE, "checks", "rules.json"), encoding="utf-8"))["ok_effects"]} if kind == "yakki" else {}), "項目": items(kind, each),
-         "答え方": {"印": "上と同じ物", "見た担当": "担当の名前", "結果": {i: "合格 か だめ" for i in items(kind, each)}, "わけ": "だめな所と、言い換えや直し方を1つ", **({"場面ごと": {n: {"絵だけ見ると": "文を読む前に、絵（" + ("一覧の、その番号の絵" if kind == "stills" else "scene の part、move、cut、place、do。図は、figs_box.jpg の、その番号の赤い枠の中だけ") + "）だけで、何がいくつ、どうなっている所か", "文の意味": f"「{t}」が、何がどうなると言っているか", "同じ": "はい か いいえ", **({"印": "打ち消しの文。「届きません」なら、届いていない所が見える絵。「やめて」なら、代わりにする正しいやり方の絵"} if NOT.search(t) else {})} for n, t in each.items()},
+         "答え方": {"印": "上と同じ物", "見た担当": "担当の名前", "結果": {i: "合格 か だめ" for i in items(kind, each)}, "わけ": "だめな所と、言い換えや直し方を1つ", **({"場面の顔": {n: "[おでこの上, あごの下] を、その絵の一番上を0、一番下を100とした数字2つで。大きい顔1つだけ。顔が無い絵は []" for n in nums(paths)}} if kind == "stills" else {}), **({"場面ごと": {n: {"絵だけ見ると": "文を読む前に、絵（" + ("一覧の、その番号の絵" if kind == "stills" else "scene の part、move、cut、place、do。図は、figs_box.jpg の、その番号の赤い枠の中だけ") + "）だけで、何がいくつ、どうなっている所か", "文の意味": f"「{t}」が、何がどうなると言っているか", "同じ": "はい か いいえ", **({"印": "打ち消しの文。「届きません」なら、届いていない所が見える絵。「やめて」なら、代わりにする正しいやり方の絵"} if NOT.search(t) else {})} for n, t in each.items()},
                     **({"場面の直し": {"番号": "「いいえ」の場面だけ書く。文は変えずに、絵を文に合わせる。記事の図（figs_box.jpg）に合う所があれば {fig: 図の番号, part: 図のどこの何か（毛穴や肌など、形のある所だけ。字、箱、矢印、印の所はだめ。物がどこにあって、どこには無いかまで書く）, at: 使う所の [左, 上, 右, 下]（赤い目盛りの %。字や顔を入れない）, move: どう動くか}。無ければ {cut: 次から1つ}（「人の場面」の時は、place: 前の人の場面と違う場所、do: 目に見える体の動き、も書く。「しくみ」の時は、do: 見える形、「手元」の時は、do: どんな物を、手がどうしているか、も書く）：" + "、".join(c for c in CUTS)}} if kind == "yakki" else {})} if each else {}), **({"記事の一番言いたい事": {"先に": "歌詞を見る前に article.txt だけを最後まで読み、1文で", "記事の文": "それが一番はっきり書いてある文を、1字も変えずに写す"}, "一番良い案": "案の番号を、必ず1つ。薬機法の1から4に触れる案は選ばない。記事の一番言いたい事が、1回聞いて一番はっきり伝わり、口ずさみたくなる案。「結果」は、選んだ案（と題名、投稿文）についてだけ答える", "歌の言いたい事": {"1文で": "選んだ案を通して読んで、一番言っている事", "記事と同じ": "はい か いいえ"}, "1行ずつ": {"1から12まで、選んだ案の行の番号": {"行": "歌詞の1行を写す", "記事の文": "その行のもとになった文を article.txt から1字も変えずに写す（書いた人の from をうのみにしない）", "記事の意味": "その文は、何がどうなると言っているか", "行の意味": "歌詞のその行だけを聞くと、何がどうなると聞こえるか", "同じ": "はい か いいえ。短くするのは良い。別の物や別の出来事に変わっていたら「いいえ」（記事は「ダメージになる」なのに「傷が増える」など）", "強さ": "同じ か 記事より強い。写した1文だけと比べる（前後の文を足して考えない）。記事が「負担になる」なのに「壊す」、「〜の事がある」なのに「〜だ」は「記事より強い」", "日本語": "ふつう か おかしい。その1行だけを友だちに言って、何がどうなのかが通じるかで決める。言葉を足して、よい方に読まない。ふだんの話で言わない縮め方（「守るが先だ」「悩みが普段」など）、物の名前を並べただけの行（「世界の流れ、肌の負担」）は、韻を踏んでいても「おかしい」"}}, "要約": {"A": "最初の1行だけで、何の話だと思ったか", "B": "全部で、見た人が何を分かるようになるか"}} if song else {}), **({"1文ずつ": {n: {"文": t, "聞こえ方": "記事を開く前に書く。初めて聞いた人に、何が、どうなると聞こえるか。分からなければ「分からない」", "通じる": "はい か いいえ。何の事を言っているかが、その文と、その前の文だけで分かれば「はい」。言葉を足して読まないと分からない文（電車の話の「切符の先が長い」など）は「いいえ」"} for n, t in words(kind, folder).items()}} if words(kind, folder) else {}), **({"フックの番号": "script.json の hooks の3つを読み比べ、スマホを流し見している人の指が、最初の2秒で一番止まる案の番号（1から3）。薬機法に触れる案、記事に無い案、2文目につながらない案は選ばない", "直し": [{"今の文": "だめな文を1字も変えずに写す（台本の1文か、題名か、投稿文の全部）", "新しい文": "そのまま入れ替えられる、直した文の全部。台本は1文40字まで、友だちに話すような話し言葉、2文に分けたい時は文を2つ入れたリスト（2文は同じ絵のまま話す）。台本に無い、むずかしい言葉を新しく足さない"}], "要約": {"A": "最初の1文だけで、何の話だと思ったか", "B": "全部で、見た人が何を分かるようになるか"}} if kind == "yakki" and not song else {})},
          "答えの置き場": f"review_{kind}.json", "決まり": (f"この歌詞は、前に別の担当が全部見て合格した。今回見るのは、使用者が直した行だけ：{'、'.join(new)}。1行ずつも、その行だけ答える。「結果」も、その行のせいでだめになる時だけ「だめ」。" if (new := [f"{i}「{t}」" for i, t in enumerate(song["1"], 1) if t not in passed(folder)] if song and passed(folder) else []) else "") + (MEAN + "か：" + HOW + "。" if each else "これは歌詞。絵はまだ無い。checks/review_yakki.md は、1から4（薬機法）だけを使い、迷ったら「だめ」。5から8は話す動画の決まりなので使わない。「中身」は、記事と反対の意味か、記事に無い事だけを「だめ」（短く言うので、細かい条件、数字、「一時的に」などが落ちるのは良い）。「フック」は1行目だけを見る。「つながり」は、選んだ案に、ほかの行とつながらない別の話の行がある時だけ「だめ」。script.json は、プログラムが直す。" if song else "") + ("" if song else "先に script.json だけを読み、「1文ずつ」を埋める。その後で記事を開く。「いいえ」の文は「直し」に、記事の言葉で、何の事かを省かずに言い直した文を書く。迷ったら「だめ」。だめにした所は全部「直し」に書く。プログラムがそのまま入れるので、それを入れれば全部合格になる文にする。script.json は、プログラムが直す。薬機法は checks/review_yakki.md を読む" if kind == "yakki" else "迷ったら「だめ」。直すのは、この後の段。渡された一覧の絵を開いて、番号順に1場面ずつ見る。テロップは1字ずつ出て色が変わる作りなので、出かけの薄い字や、文の途中のコマは正常")}
     json.dump(q, open(os.path.join(folder, f"ask_{kind}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -135,6 +157,10 @@ def read(kind, paths, folder, maker):
         if set(lost) - fixed:
             return ["まだ見ていない（「通じる」が「いいえ」の文に、直した文が無い: " + "、".join(f"「{t}」" for t in lost if t not in fixed) + "）"]
         r = {**r, "つながり": "だめ（聞いても何の事か分からない: " + "、".join(f"「{t}」" for t in lost) + "）"}
+    if kind == "stills":
+        y = a.get("場面の顔") or {}
+        if any(not isinstance(v := y.get(n), list) or v and not (len(v) == 2 and all(isinstance(x, (int, float)) for x in v) and 0 <= v[0] < v[1] <= 100) for n in nums(paths)):
+            return ["まだ見ていない（場面の顔の高さが、全部の場面に無い）"]
     each, no = a.get("場面ごと") or {}, shows(kind, folder)
     if any(not (isinstance(each.get(n), dict) and each[n].get("絵だけ見ると") and each[n].get("同じ") in ("はい", "いいえ")) for n in no):
         return ["まだ見ていない（場面ごとの答えが、全部の場面に無い）"]
@@ -161,7 +187,7 @@ def read(kind, paths, folder, maker):
     off = [n for n in no if each[n]["同じ"] == "いいえ"]
     if off:                                                      # 「合格」と書いてあっても、1場面でも違えば不合格
         r = {**r, MEAN: "だめ（" + "、".join(f"{f'場面{n}' if kind == 'stills' else f'{n}番'}「{no[n]}」に、{each[n]['絵だけ見ると']}" for n in off) + "）"}
-    return [f"{i}: {r.get(i, '答えが無い')} {' '.join(str(a.get('わけ', '')).split())}" for i in items(kind, no) if r.get(i) != "合格"]
+    return [f"{i}: {r.get(i, '答えが無い')} {' '.join(str(a.get('わけ', '')).split())}" for i in items(kind, no) if r.get(i) != "合格"] + ([f"{FACE}: だめ（{'、'.join(x)}）"] if kind == "stills" and (x := over(folder)) else [])
 
 
 def sheet(files, out, shots=1):

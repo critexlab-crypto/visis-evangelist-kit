@@ -152,7 +152,7 @@ class Job:
     def ruling(self, text):
         """不合格を、止めるか、1回直した後なら出すか決める。薬機法、PR、QR、名前、中身の間違い、壊れた動画は、必ず止める。"""
         name, f = STAGES[self.s["at"]], self.s["fix"].get(STAGES[self.s["at"]], [])
-        soft = {"台本のチェック": "1文が長い", "薬機法と中身": "つながり:|フック:|" + re.escape(review.MEAN) + ":" + ("|中身:" if self.k == "song" else ""), "チェック1": r"\[不合格\] (8|22) ", "チェック2": "|".join(re.escape(x) + ":" for x in [review.MEAN, *review.ITEMS["stills"]] if not x.startswith("商品")), "チェック3": r"\[不合格\] (14|16|19) |" + "|".join(re.escape(x) + ":" for x in review.ITEMS["moved"])}.get(name)
+        soft = {"台本のチェック": "1文が長い", "薬機法と中身": "つながり:|フック:|" + re.escape(review.MEAN) + ":" + ("|中身:" if self.k == "song" else ""), "チェック1": r"\[不合格\] (8|22) ", "チェック2": "|".join(re.escape(x) + ":" for x in [review.MEAN, review.FACE, *review.ITEMS["stills"]] if not x.startswith("商品")), "チェック3": r"\[不合格\] (14|16|19) |" + "|".join(re.escape(x) + ":" for x in review.ITEMS["moved"])}.get(name)
         ng = [x for x in text.splitlines() if x.startswith("[不合格]")] or [x for x in text.splitlines() if x.strip()]
         if len(f) < FIX_MAX or self.seen(name) in f or not soft or not all(re.match(soft, x) for x in ng) or "調べられない" in text:
             raise Bad(text)
@@ -231,7 +231,7 @@ class Job:
 **絵は全部で6枚まで**（Museの動画の道具は、1回の頼みで6本まで）。1枚の絵で話すのは40字まで（長いと、後半がぼかした字だけの画面になる）。同じ絵のまま次の文を話す時は、scene の代わりに "same": true と、"key"（その文の要点。12字まで。長い場面は、後半が字の板の画面に切り替わり、そこに大きく出る）を書く。最後の絵は、終わりの決まった文も入るので30字まで。
 **むずかしい言葉は1本に2つまで**。出したらすぐ、家にある物に例えて説明する（例：「アンカーという、船のいかりみたいなねじ」）。英字の略号は、声にも板にも出さない。**どの文も、何の話かを省かない**：その文と前の文だけを聞いて、何が、どうなるかが分かるように書く。短くするために大事な言葉を落とさない。別の担当が、記事を見ずに1文ずつ確かめる。
 **友だちに話すように書く**（声は、書いた文のとおりにしか話せない。ぶつ切りだと不自然な声になる）。1文は15字から40字。「〜って」「たとえば〜があったら、それは」のように、前の文とつなげる。説明の文を並べない。
-**元の記事と同じ意味にする**：1文ずつ from と並べて、順番（前の方か後ろの方か）、量、成分の種類、言い切りの強さが同じか見る。続けて言うと別の意味に聞こえる並べ方もしない。
+**元の記事と同じ意味にする**：1文ずつ from と並べて、順番（前の方か後ろの方か）、量、成分の種類、言い切りの強さが同じか見る。続けて言うと別の意味に聞こえる並べ方もしない。記事が「合併症のない人は」のように人や時を限っている事は、フックも見出しも、限った言葉ごと言う（後の場面に回すと、最初だけ見た人が、してはいけない事をする）。
 """ + (f"""**説明の絵（type "show"）は、記事の図を元にする**。先に figs.jpg（この記事の図{n}枚。FIG 番号つき）を見て、話の順に、どの図のどこを見せるかを決めてから、文を書く。形のあるしくみの話は図から選ぶ。1つは必ず使う（写真、グラフ、表は、見本にならないので選ばない。それしか無い記事は、図を使わず、script.json に "photo_only": true と書き、下の型だけで作る）。
 形：{{"type":"show","fig":1,"part":"図のどこの何が、どうなっているか","at":[5,30,35,70],"move":"どう動くか","board":[]}}
 part は、図の1か所だけを、形が分かるように書く（毛穴、肌、骨など、形のあるしくみだけ。字、記号、人の所は選ばない）。at は、その所の [左, 上, 右, 下]（figs.jpg の赤い目盛りの %）。プログラムがそこだけ切り取って見本にするので、字や人を入れずに、絵だけを囲む。同じ所は1回だけ。図の中の言葉は、board か声で出す。
@@ -739,6 +739,10 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 photo.panel(im, s["end"] - s["start"], self.p("clips", f"{i:02d}.mp4"))
         self.need("clips", "合格した絵を動かす")
         sc = jload(self.p("scenes.json"))
+        for i, (s, c) in enumerate(zip(sc, self.files("clips")), 1):
+            if s["type"] not in NOAI and (im := photo.first(c)) is not None and photo.framed(im):
+                os.replace(c, self.p("clips", "old_" + os.path.basename(c)))
+                raise Bad(f"場面{i:02d} の動く絵は、縮めて枠に貼った物。外したので、もとの絵から動画の道具で作り直す（縮める、重ねるなどの加工はしない）")
         short = [f"場面{i + 1}: {join.dur(c):.1f}秒しかない（{s['end'] - s['start']:.1f}秒要る）" for i, (s, c) in enumerate(zip(sc, self.files("clips"))) if join.dur(c) * (join.SLOW if self.k == "song" else 1) + .04 < s["end"] - s["start"]]
         if short:
             raise Bad("\n".join(short))
@@ -754,7 +758,8 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
               {"label": GO[self.where()][2], "url": self.url(art)}]
         jsave([q["url"] for q in qr], self.p("qr.json"))
         bgm = (self.p("tail.wav") if os.path.exists(self.p("tail.wav")) else None) if self.k == "song" else next(iter(glob.glob(self.p("bgm.*"))), None) if self.k == "talk" or st.get("bgm") not in (None, "なし") else None
-        join.join(jload(self.p("scenes.json")), self.files("clips"), self.p("voice.wav"), jload(self.p("subs.json")), {"word": st["card_word"], "qr": qr, "go": GO[self.where()][1]},
+        y = review.faces(self.d)
+        join.join([{**s, "face": y.get(str(i))} for i, s in enumerate(jload(self.p("scenes.json")), 1)], self.files("clips"), self.p("voice.wav"), jload(self.p("subs.json")), {"word": st["card_word"], "qr": qr, "go": GO[self.where()][1]},
                   {"text": st["color_text"], "now": st["color_now"]}, self.p("final.mp4"), bgm, self.s.get("soft") or (), self.k == "song")
 
     def st_チェック3(self):

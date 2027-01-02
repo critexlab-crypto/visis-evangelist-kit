@@ -6,6 +6,25 @@ from PIL import Image, ImageDraw, ImageFont
 from telop import FONT, put, rgb
 
 W, TOP, LINE, MAXL, MAXC = 900, 300, 150, 4, 12
+LOW = 1250                                                       # この下は、話す言葉のテロップ
+
+
+def spot(h, face, top=TOP):
+    """高さ h の字を置く所と倍率。顔 [上, 下]（px）にかかる時は、顔の上か、顔とテロップの間の、大きく置ける方。どちらも半分より小さくなるなら None（絵を作り直す）"""
+    if not face or top + h <= face[0] or top >= face[1]:
+        return top, 1
+    k, y = max((min(1, (face[0] - 20 - TOP) / h), TOP), (min(1, (LOW - face[1] - 20) / h), face[1] + 20), key=lambda x: x[0])
+    return (y, k) if k >= .5 else None
+
+
+def face(y):
+    """見る担当の答え [上, 下]（絵の高さの%）を、少し広げて px に"""
+    return [(y[0] - 2) * 19.2, (y[1] + 2) * 19.2] if y else None
+
+
+def high(s):
+    """その場面の、字の高さ。字が無ければ 0"""
+    return LINE * len(s["board"]) + 80 if s.get("board") else 490 if s.get("head") else 0
 
 
 def check(board):
@@ -22,7 +41,7 @@ class Board:
             for_ = s.get("board") or []
             at = [next((x["start"] for x in subs if s["start"] <= x["start"] < s["end"] and (t in x["text"] or x["text"][:4] in t)), None) for t in for_]
             if for_:
-                self.d.append((s["start"], s["end"], at, *self.draw(for_), 560 if s.get("type") == "panel" else TOP))
+                b = self.draw(for_); self.d.append((s["start"], s["end"], at, *b, *((560, 1) if s.get("type") == "panel" else spot(len(b[0]), face(s.get("face"))) or (TOP, 1))))
 
     def draw(self, lines):
         h = LINE * len(lines) + 80
@@ -39,14 +58,14 @@ class Board:
         return np.asarray(base), rows
 
     def paint(self, frame, t):
-        for a, b, at, base, rows, top in self.d:
+        for a, b, at, base, rows, top, k in self.d:
             if round(a * 30) <= round(t * 30) < round(b * 30):           # 絵の切り替わりと同じコマで出す
-                put(frame, base, 540, top + base.shape[0] / 2)
+                put(frame, base, 540, top + k * base.shape[0] / 2, k, k)
                 for i, (s, (plain, hot)) in enumerate(zip(at, rows)):
-                    y, s = top + 40 + LINE * (i + .5), None if s is None else max(s, a + .4)   # 場面が変わってすぐは光らせない（チカチカになる）
-                    put(frame, plain, 540, y)
+                    y, s = top + k * (40 + LINE * (i + .5)), None if s is None else max(s, a + .4)   # 場面が変わってすぐは光らせない（チカチカになる）
+                    put(frame, plain, 540, y, k, k)
                     if s is not None and t >= s and not any(o is not None and s < o <= t for o in at):
-                        put(frame, hot, 540, y, alpha=min(1, (t - s) / .4))
+                        put(frame, hot, 540, y, k, k, alpha=min(1, (t - s) / .4))
 
 
 class Head:
@@ -64,8 +83,8 @@ class Head:
             for i, t in enumerate(rows):
                 hot = i == len(rows) - 1
                 d.text((540, 30 + h * (i + .5)), t, font=f, anchor="mm", fill=rgb(colors["now"] if hot else colors["text"]), stroke_width=18, stroke_fill=(20, 20, 20))
-            self.im = np.asarray(im)
+            self.im = np.asarray(im); self.top, self.k = spot(len(self.im), face(scenes[0].get("face"))) or (TOP, 1)
 
     def paint(self, frame, t):
         if self.im is not None and round(t * 30) < round(self.end * 30):
-            put(frame, self.im, 540, 300 + self.im.shape[0] / 2)
+            put(frame, self.im, 540, self.top + self.k * self.im.shape[0] / 2, self.k, self.k)
