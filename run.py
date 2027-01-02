@@ -48,7 +48,7 @@ import v1_kind, v7_words, v8_names, v9_source, v11_glyph
 WORK = os.environ.get("VISIS_WORK", os.path.join(HERE, "work"))
 FIX_MAX, CLIP_MAX, PICS, MAKE = 1, 8, 6, 3
 SONG_MAX = 10                                                    # 歌の1場面の長さ。8秒の動く絵を、少しゆっくりにして合わせる
-NOAI = ("product",)                                      # プログラムが動かす場面。動く絵6本の数に入れない
+NOAI = ("product", "panel")                                      # プログラムが動かす場面。動く絵6本の数に入れない
 STAGES = ["設定", "台本", "台本のチェック", "薬機法と中身", "声", "テロップ", "チェック1", "絵の指示", "止まった絵", "チェック2", "動く絵", "つなぐ", "チェック3", "ためる"]
 
 
@@ -171,7 +171,7 @@ class Job:
         if not go:
             t = t[:t.rindex("\n終わったら: ")]
         if see:                                                  # 見る担当を待つ間は、同じ返事の中の命令1つで待つ（担当が終わるたびに起きると、そのたびに全部読み直す）
-            t = ME + t[:t.rindex("\n終わったら: ")] + "\n目安: 絵は一覧の1枚（図の一覧があれば、それも）で足りる。答えのファイルを置けば終わり。"
+            t = ME + t[:t.rindex("\n終わったら: ")] + "\n目安: 絵は一覧の1枚（図の一覧があれば、それも）で足りる。" + ("" if name == "review_scenes" else f"\n答えを置いたら、書き漏れが無いかを見る命令: {cmd} see {self.d} {name[7:]}（足りない所が出たら、そこだけ書き足して、もう一度。「そろった」と出たら終わり）")
         else:
             t = "作る人: 進める役（担当に分けると、1人ごとに20万から60万トークン多くかかる）\n" + t
         f = self.p(f"task_{name}.txt"); open(f, "w", encoding="utf-8").write(t)
@@ -228,7 +228,7 @@ class Job:
 """ + WARUI + """
 **1本で完結させる**：この1本だけを見た人に、全部通じるようにする。前の動画や次の動画の話をしない。
 **先に絵を決める**：1文ごとに「この時、画面に何を見せるか」を決めてから、文を書く。""" + review.MEAN + "にする。" + review.HOW + """。同じ人の寄りは続けず、間に説明の絵を入れる。体の中やしくみの絵（記事の図も）は、続けて2つまで。
-**絵は全部で6枚まで**（Museの動画の道具は、1回の頼みで6本まで）。1枚の絵で話すのは40字まで（長いと、同じ絵が続いて飽きる）。同じ絵のまま次の文を話す時は、scene の代わりに "same": true を書く。最後の絵は、終わりの決まった文も入るので30字まで。
+**絵は全部で5枚まで**（Museの動画の道具は、1回の頼みで6本まで。1本は作り直しに残す）。1枚の絵で話すのは40字まで（長いと、動く絵が足りず、後半がぼけた字だけの画面になる。プログラムが数えて止める）。同じ絵のまま次の文を話す時は、scene の代わりに "same": true を書く。最後の絵は、終わりの決まった文も入るので30字まで。
 **むずかしい言葉は1本に2つまで**。出したらすぐ、家にある物に例えて説明する（例：「アンカーという、船のいかりみたいなねじ」）。英字の略号は、声に出さない。その記事の主役の成分が略号（PDRN など）の時は、何の話か分かるように、見出し（head）か board に1回だけ出す。**どの文も、何の話かを省かない**：その文と前の文だけを聞いて、何が、どうなるかが分かるように書く。「何が」と、例えの中身（ドア、切符など、何の事か）は、その文か1つ前の文に必ず言葉で入れる。数は、何の、どれだけの間（1日、1食など）の数かを言う。話は1本の道にする（記事に大事な話が2つあれば、1つだけ選ぶ）。短くするために大事な言葉を落とさない。別の担当が、記事を見ずに1文ずつ確かめる。
 **友だちに話すように書く**（声は、書いた文のとおりにしか話せない。ぶつ切りだと不自然な声になる）。1文は15字から40字。「〜って」「たとえば〜があったら、それは」のように、前の文とつなげる。説明の文を並べない。
 **元の記事と同じ意味にする**：1文ずつ from と並べて、順番（前の方か後ろの方か）、量、成分の種類、言い切りの強さが同じか見る。続けて言うと別の意味に聞こえる並べ方もしない。記事が「合併症のない人は」のように人や時を限っている事は、フックも見出しも、限った言葉ごと言う（後の場面に回すと、最初だけ見た人が、してはいけない事をする）。
@@ -392,8 +392,8 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 if x.get("scene") or not pic:
                     pic.append(""); n += (x.get("scene") or {}).get("type") not in NOAI
                 pic[-1] += x["text"]
-            if n > 6:
-                bad.append(f"絵が{n}枚ある（6枚まで）。同じ絵で話せる文は \"same\": true にする")
+            if n > PICS - 1:
+                bad.append(f"絵が{n}枚ある（5枚まで。1本は作り直しに残す）。同じ絵で話せる文は \"same\": true にする")
             bad += [f"1枚の絵で話す文が長い（{len(split.norm(t))}字。40字まで）: 「{t[:30]}」" for t in pic if len(split.norm(t)) > 40]
         return bad
 
@@ -488,6 +488,11 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             voice.make([x["text"] for x in jload(self.p("script.json"))["lines"]], self.set()["voice"], self.d, who=self.set().get("character", ""))
         self.keep("声", ["voice.wav"])
 
+    def key(self, x):
+        """字の板に出す要点。文を短い言葉に分けて出す"""
+        t = ["".join(c) if isinstance(c, (list, tuple)) else c for c in split.chunks(x["text"])]
+        return [w[:12] for w in t][:3]
+
     def scenes(self, starts, end, most=None):
         """most: 1つの場面の長さの上限（秒）。超える時は、文の切れ目で自動で分ける（1本のクリップは長くできない）"""
         out = []
@@ -510,6 +515,11 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                     if not near:
                         break
                     cut.append({**s, "start": a, "end": near[-1]}); a = near[-1]
+                    if self.k != "song":                         # 長い場面の後半は、字の板の場面に切り替える
+                        i = max(k for k, t in enumerate(starts) if t <= a + .01); L = jload(self.p("script.json"))["lines"]
+                        cut[-1]["say"] = "".join(x["text"] for x, t in zip(L, starts) if cut[-1]["start"] <= t + .01 and t < a - .01)
+                        cut[-1].pop("head", None) if len(cut) > 1 else None
+                        s = {"type": "panel", "board": self.key(L[i]), "say": "".join(x["text"] for x, t in zip(L, starts) if a - .01 <= t < s["end"] - .01), "end": s["end"]}
                 cut.append({**s, "start": a, "end": s["end"]})
             out = cut
         return out
@@ -584,10 +594,10 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             raise Bad(str(e))
         if self.k == "song" and not any(x.get("scene") for x in jload(self.p("script.json"))["lines"]):
             self.song_scenes(starts, join.dur(self.p("voice.wav")))
-        jsave(subs, self.p("subs.json")); sc = self.scenes(starts, (e_ := join.dur(self.p("voice.wav"))), self.song_max(starts, e_) if self.k == "song" else None)   # 長い場面は、分けずに、動く絵を少しゆっくり流す
-        long = [x["say"][:24] for x in sc if x["type"] != "product" and x["end"] - x["start"] > CLIP_MAX * join.SLOW]
+        jsave(subs, self.p("subs.json")); sc = self.scenes(starts, (e_ := join.dur(self.p("voice.wav"))), self.song_max(starts, e_) if self.k == "song" else CLIP_MAX)
+        long = [x["say"][:24] for x in sc if x["type"] != "product" and x["end"] - x["start"] > CLIP_MAX + .05]
         if self.k in ("blog", "skinbook") and (long or sum(x["type"] not in NOAI for x in sc) > PICS):
-            raise Bad(f"動く絵は{PICS}本まで、1つの絵で{CLIP_MAX * join.SLOW:.0f}秒まで。長すぎる文を短くするか、2文に分ける: " + " / ".join(long))
+            raise Bad(f"動く絵は{PICS}本まで、1つの絵で{CLIP_MAX}秒まで。長すぎる文を短くするか、2文に分ける: " + " / ".join(long))
         jsave(sc, self.p("scenes.json"))
 
     def st_チェック1(self):
@@ -650,7 +660,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         return [next(iter(sorted(glob.glob(self.p(folder, f"{i + 1:02d}.*")))), None) for i in range(n)]
 
     def need(self, folder, what):
-        no = [i + 1 for i, (f, s) in enumerate(zip(self.files(folder), jload(self.p("scenes.json")))) if not f]
+        no = [i + 1 for i, (f, s) in enumerate(zip(self.files(folder), jload(self.p("scenes.json")))) if not f and s["type"] != "panel"]
         if no:
             still = folder == "stills"
             if still and not os.path.exists(self.p("base.png")) and settings.cast(self.k):   # いつも同じ人にする
@@ -703,6 +713,11 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         if bad:
             self.ruling("\n".join(bad))
 
+    def lack(self, kind):
+        """見る担当の答えの、書き漏れ。無ければ空"""
+        f = [p for p in jload(self.p(f"ask_{kind}.json")).get("渡すファイル", []) if not p.endswith("review_yakki.md")]
+        return next((x for x in review.read(kind, f, self.d, self.s["maker"])[:1] if x.startswith("まだ見ていない")), "")
+
     def used(self):
         """今までに作った動く絵の数（作り直して外した物も入れる）。プログラムが動かす場面は数えない"""
         return len(glob.glob(self.p("clips", "old_*"))) + sum(1 for s, f in zip(jload(self.p("scenes.json")), self.files("clips")) if f and s["type"] not in NOAI)
@@ -720,13 +735,18 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         return self.go()
 
     def st_動く絵(self):
+        im = None
+        for i, (s, f) in enumerate(zip(jload(self.p("scenes.json")), self.files("stills")), 1):
+            im = f or im
+            if s["type"] == "panel" and im and not os.path.exists(self.p("clips", f"{i:02d}.mp4")):
+                photo.panel(im, s["end"] - s["start"], self.p("clips", f"{i:02d}.mp4"))
         self.need("clips", "合格した絵を動かす")
         sc = jload(self.p("scenes.json"))
         for i, (s, c) in enumerate(zip(sc, self.files("clips")), 1):
             if s["type"] not in NOAI and not s.get("fig") and s.get("cut") != prompts.WORKS and (im := photo.first(c)) is not None and photo.framed(im):
                 os.replace(c, self.p("clips", "old_" + os.path.basename(c)))
                 raise Bad(f"場面{i:02d} の動く絵は、縮めて枠に貼った物。外したので、もとの絵から動画の道具で作り直す（縮める、重ねるなどの加工はしない）")
-        short = [f"場面{i + 1}: {join.dur(c):.1f}秒しかない（{s['end'] - s['start']:.1f}秒要る）" for i, (s, c) in enumerate(zip(sc, self.files("clips"))) if join.dur(c) * join.SLOW + .04 < s["end"] - s["start"]]
+        short = [f"場面{i + 1}: {join.dur(c):.1f}秒しかない（{s['end'] - s['start']:.1f}秒要る）" for i, (s, c) in enumerate(zip(sc, self.files("clips"))) if join.dur(c) * (join.SLOW if self.k == "song" else 1) + .04 < s["end"] - s["start"]]
         if short:
             raise Bad("\n".join(short))
 
@@ -823,7 +843,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 self.s["script"] = sha(sp)
             self.s["at"] += 1
             jsave(self.s, self.sp)                               # 1段終わるたびに残す
-        return self.end("できました。ためた動画に入れました。\n[使用者への伝言]「次の1本は、新しいチャットを開いて頼んでください」" + "".join("\n気になる所: " + x for x in self.s.get("note", [])), 0)
+        return self.end("できました。ためた動画に入れました。確かめは全部プログラムが済ませた（ファイルを開き直さなくてよい）。\n[使用者への伝言]「次の1本は、新しいチャットを開いて頼んでください」" + "".join("\n気になる所: " + x for x in self.s.get("note", [])), 0)
 
     def again(self):
         """使用者が「続けて」と言った時か、一式を直した後だけ。止まった段から、もう1回だけ続ける。合格の決まりは変わらない"""
@@ -982,20 +1002,24 @@ if __name__ == "__main__":
         held = lock(a[1])
     if a[0] == "wait" and a[2] == "make":                        # 絵を作る担当の絵が全部そろうまで待って、そのまま次の段へ
         for _ in range(int(os.environ.get("VISIS_WAIT", 100)) // 2 + 1):
-            if all(Job(a[1]).files("stills")):
+            if all(f or s["type"] == "panel" for f, s in zip(Job(a[1]).files("stills"), jload(Job(a[1]).p("scenes.json")))):
                 held = lock(a[1]); sys.exit(Job(a[1]).go())
             time.sleep(2)
         print("絵がまだそろわない。担当が「できた」と返していなければ、同じ命令をもう一度: " + " ".join([sys.executable, *sys.argv]) + "\n担当が作れなかったと返したら: go（足りない番号だけ、進める役が作る文が出る）"); sys.exit(0)
+    if a[0] == "see":                                            # 見る担当が、自分の答えの書き漏れを見る
+        t = Job(a[1]).lack(a[2]); print(t + "\n足りない所だけを、今の答えに書き足して、もう一度同じ命令" if t else "そろった。この担当の仕事は、これで終わり"); sys.exit(1 if t else 0)
     if a[0] == "wait":                                           # 見る担当の答えが置かれるまで待って、そのまま次の段へ
         j = Job(a[1]); ask, ans = j.p(f"ask_{a[2]}.json"), j.p(f"review_{a[2]}.json")
         for _ in range(int(os.environ.get("VISIS_WAIT", 100)) // 2 + 1):
             try:
-                if jload(ans).get("印") == jload(ask)["印"]:
+                if jload(ans).get("印") == jload(ask)["印"] and (a[2] == "scenes" or not j.lack(a[2])):   # 書き漏れは、見る担当がその場で足す。足す前に進むと、別の担当がまた全部見直す
                     held = lock(a[1])
                     sys.exit(Job(a[1]).go())
             except (OSError, ValueError):
                 pass
             time.sleep(2)
+        if os.path.exists(ans) and time.time() - os.path.getmtime(ans) > 60 and jload(ans).get("印") == jload(ask)["印"]:
+            held = lock(a[1]); sys.exit(Job(a[1]).go())          # 担当が書き足さずに終わった時
         print("見る担当の答えがまだ。同じ命令をもう一度: " + " ".join([sys.executable, *sys.argv])); sys.exit(0)
     if a[0] == "lyric":                                          # 使用者が、歌詞に「いいよ」と言った時だけ
         held = lock(a[1]); sys.exit(Job(a[1]).lyric_ok(a[2:]))

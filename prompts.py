@@ -165,7 +165,7 @@ def look(kind, lines):
 
 
 def orders(kind, scenes, st, per_chat=6):
-    o = [order(kind, i, s, st) for i, s in enumerate(scenes)]
+    o = [order(kind, i, s, st) for i, s in enumerate(scenes) if s["type"] != "panel"]   # 字の板だけの場面は、プログラムが作る
     for x, y in zip(o, o[1:]):                                   # 長い場面を分けた続き：同じ人と場所のまま、距離だけ変える
         if scenes[y["no"] - 1].get("type") == scenes[x["no"] - 1].get("type") and x["still"].split(CUT)[0] == y["still"]:
             y["still"] += CUT + ("少し引いた絵。" if CUT not in x["still"] or "少し寄った絵。" in x["still"] else "少し寄った絵。")
