@@ -243,7 +243,7 @@ answer(d, "moved"); J(d).go(); ok("最後まで通る", name(d) == "終わり");
 q = run.new("blog", "x"); json.dump({"lines": [{"text": f"{i}番目の文です。", **({"scene": {"type": "show", "show": str(i)}} if i != 1 else {"same": True})} for i in range(7)]}, open(q + "/script.json", "w")); j = J(q)
 ob, od = run.align.build, run.join.dur; run.join.dur = lambda p: 45.0; open(q + "/chunks.json", "w").write("[]")
 run.align.build = lambda *x: ([], [0, 5, 10, 17, 24, 31, 38]); j.st_テロップ()
-z = json.load(open(q + "/scenes.json")); ok("長い場面も、字だけの画面に分けずに、同じ絵で最後まで見せる", [x["type"] for x in z] == ["show"] * 6 and z[0]["end"] == 10 and z[0]["say"] == "0番目の文です。1番目の文です。")
+z = json.load(open(q + "/scenes.json")); ok("声が予定より長くなった時だけ、後半は字の板になり、動く絵は6本のまま", [x["type"] for x in z] == ["show", "panel"] + ["show"] * 5 and z[1]["board"] and z[1]["say"] == "1番目の文です。" and z[0]["say"] == "0番目の文です。" and z[1]["start"] == 5)
 run.align.build = lambda *x: ([], [0, 5, 20, 25, 30, 35, 40])
 try: j.st_テロップ(); r = "進む"
 except run.Bad: r = "止まる"
@@ -305,7 +305,7 @@ def ft(lines, want, nm, **k):
 ft([("あ" * 5, SH("好きな絵"))], "絵の型（cut）が無い", "絵を自由に書いた")
 ft([("ラメラという層です。", L[0][1]), ("脂質の事です。乳化の事です。", L[1][1])], "多い", "むずかしい言葉が3つ"); ft([("体温が0.5度上がるだけで、肌は乾きます。", L[0][1])], None, "小数はそのまま言える"); ft([("SLSで下がりました。", L[0][1])], "分からない略号", "英字の略号"); ft([("VISISのNo.0は、ナンバーゼロです。", L[0][1])], None, "VISISとNo.0")
 ft(L, None, "記事にある文だけの台本"); ft(L, "元の記事に無い文", "記事に無い文を元にした", frm=["記事に無い、作った文です"]); ft(L, "元の記事に無い文", "元の文が短すぎる", frm=["成分"])
-ft([("あ" * 5, L[i % 2][1]) for i in range(7)], "6枚まで", "絵が7枚"); ft([("あ" * 30, L[0][1]), ("い" * 20, L[1][1])], None, "絵2枚"); ft([("あ" * 45, L[0][1])], "40字まで", "1枚の絵で話しすぎ")
+ft([("あ" * 5, L[i % 2][1]) for i in range(7)], "5枚まで", "絵が7枚"); ft([("あ" * 30, L[0][1]), ("い" * 20, L[1][1])], None, "絵2枚"); ft([("あ" * 45, L[0][1])], "40字まで", "1枚の絵で話しすぎ")
 def sw(fix, res, nm, want, times=1):
     e = run.new("blog", "https://visis.jp/blogs/visis-de-beauty/x"); script(e); j = J(e); j.s["at"] = run.STAGES.index("薬機法と中身"); j.s["script"] = run.sha(e + "/script.json")
     j.st_声 = lambda: (_ for _ in ()).throw(run.Wait("声")); r = None
@@ -412,7 +412,7 @@ ok("歌詞は、使用者が「いいよ」と言うまで、曲を頼まない"
 ok("頼みの文は仕様書の形で、相手のふるまいを縛る言葉を入れない", not re.search("とだけ返す|見直さない|頼みの文は変えず", open(K + "/run.py", encoding="utf-8").read().split('# 頼みの文は、仕様書の形')[0] + open(K + "/run.py", encoding="utf-8").read().split("ME = ", 1)[1]))
 _w = d + "_w"; shutil.copytree(d, _w); _sw = st(_w); _sw["at"] = run.STAGES.index("薬機法と中身"); _sw["ok"] = {}; _sw["swap"] = 0; json.dump(_sw, open(_w + "/state.json", "w")); os.remove(_w + "/review_yakki.json"); J(_w).go(); _wr = lambda: review.read("yakki", [_w + "/script.json"], _w, "進める役"); _wt = json.load(open(_w + "/script.json"))["lines"][2]["text"]
 answer(_w, "yakki"); ok("全部の文が通じれば合格", not _wr()); answer(_w, "yakki", lost=("3",)); ok("通じない文に、直した文が無ければ、見た事にしない", "直した文が無い" in _wr()[0])
-answer(_w, "yakki", who_=("3",)); _a = _wr(); answer(_w, "yakki", like={"3": "ドア＝ラメラ"}); ok("何が、と例えの中身が台本に無い文は、合格と書いてあっても止まる", "直した文が無い" in _a[0] and "直した文が無い" in _wr()[0])
+answer(_w, "yakki", who_=("3",)); _a = _wr(); ok("書き漏れは、見る担当がその場で分かる", "直した文が無い" in J(_w).lack("yakki") and subprocess.run([sys.executable, run.HERE + "/run.py", "see", _w, "yakki"], capture_output=True).returncode == 1); answer(_w, "yakki", like={"3": "ドア＝ラメラ"}); ok("何が、と例えの中身が台本に無い文は、合格と書いてあっても止まる", "直した文が無い" in _a[0] and "直した文が無い" in _wr()[0])
 answer(_w, "yakki", cut=("3",)); ok("前の文と話が切れた文も、直した文が無ければ、見た事にしない", "直した文が無い" in _wr()[0])
 answer(_w, "yakki", lost=("3",), fix=[{"今の文": _wt, "新しい文": "だから成分表は、量が多い最初の方だけを見ます。"}]); _wb = _wr(); _jw = J(_w); _jw.st_薬機法と中身(); ok("聞いて何の事か分からない文は止まり、言い直した文に入れ替わって進む " + str(_wb), any(b.startswith("つながり") and "何の事か分からない" in b for b in _wb) and "量が多い最初の方" in open(_w + "/script.json").read())
 shutil.rmtree(_w)
