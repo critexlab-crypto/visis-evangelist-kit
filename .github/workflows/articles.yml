@@ -1,0 +1,32 @@
+# ホームページのブログと肌図鑑を、1日1回「articles」の棚に写す。人は何もしなくてよい
+name: 記事の棚
+on:
+  schedule:
+    - cron: "17 18 * * *"   # 日本の朝3時17分
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [shelf.py, .github/workflows/articles.yml]
+permissions:
+  contents: write
+concurrency: articles
+jobs:
+  copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pillow
+      - name: 前の棚があれば、使い回す
+        run: |
+          git fetch --depth 1 origin articles && git worktree add --detach /tmp/shelf FETCH_HEAD || mkdir -p /tmp/shelf
+          rm -f /tmp/shelf/.git
+      - run: python shelf.py build /tmp/shelf
+      - name: 棚に置く（前の分は残さず、いつも最新の1つだけ）
+        run: |
+          cd /tmp/shelf && git init -q -b articles && git add -A
+          git -c user.name=visis-bot -c user.email=visis-bot@localhost commit -qm "記事の棚を新しくした"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" articles
