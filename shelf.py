@@ -21,7 +21,7 @@ def load(u, wait=240):
         try:
             return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=wait if i == 0 else 30).read()
         except OSError as e:
-            err = e; time.sleep(2 * i)
+            err = e; time.sleep(30 * (i + 1) if getattr(e, "code", 0) == 429 and i < 2 else 2 * i)    # 429＝「一度に見すぎ」。少し休んでから見る
     raise OSError(str(err))
 
 
@@ -85,13 +85,17 @@ def build(out):
                 break
             seen += new; time.sleep(.5)
         d = os.path.join(out, b); os.makedirs(d, exist_ok=True); old = os.path.join(d, "index.json")
-        had, index, keep = len(json.load(open(old, encoding="utf-8"))) if os.path.exists(old) else 0, [], {"index.json"}
+        back = {x[1]: x[0] for x in json.load(open(old, encoding="utf-8"))} if os.path.exists(old) else {}
+        had, index, keep, miss = len(back), [], {"index.json"}, 0
         for h in seen:
             u = f"{SITE}{b}/{h}"
             try:
                 page = load(u).decode("utf-8", "replace"); text, pics = body(page)
             except OSError as e:
-                print(f"取れない: {u}（{e}）"); continue
+                print(f"取れない: {u}（{e}）"); was = os.path.join(out, name(u) + ".json")
+                if os.path.exists(was):                          # 今日だけ取れない記事は、前の写しのまま残す
+                    x = json.load(open(was, encoding="utf-8")); keep |= {os.path.basename(f) for f in [was, *x["figs"]]}; index.append([back.get(u, h), u]); miss += 1
+                continue
             m = re.search(r'<meta property="og:title" content="([^"]*)"', page) or re.search(r"(?s)<title>(.*?)</title>", page)
             n, put = name(u), []
             for src in figs.wash(pics):
@@ -106,9 +110,9 @@ def build(out):
                 except (OSError, ValueError) as e:
                     print(f"図が取れない: {src}（{e}）")
             json.dump({"url": u, "text": text, "figs": put}, open(os.path.join(out, n + ".json"), "w", encoding="utf-8"), ensure_ascii=False)
-            keep.add(os.path.basename(n) + ".json"); index.append([html.unescape(m[1]).strip() if m else h, u]); time.sleep(.3)
-        if len(index) < max(10, had * .8):                       # ホームページにつながらない日に、棚を空にしない
-            sys.exit(f"{b}: {len(index)}話しか取れなかった（前は{had}話）。前の棚のままにする")
+            keep.add(os.path.basename(n) + ".json"); index.append([html.unescape(m[1]).strip() if m else h, u]); time.sleep(2)
+        if len(index) - miss < max(10, had * .8):                       # ホームページにつながらない日に、棚を空にしない
+            sys.exit(f"{b}: {len(index) - miss}話しか取れなかった（前は{had}話）。前の棚のままにする")
         json.dump(index, open(old, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
         for f in os.listdir(d):                                  # ホームページから消えた記事は、棚からも消す
             if f not in keep:
