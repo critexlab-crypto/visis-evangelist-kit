@@ -139,8 +139,21 @@ _uo, _sl, _n9 = _ur.urlopen, run.time.sleep, [0]; run.time.sleep = lambda s: Non
 def _net(r, timeout=0, **k):
     _n9[0] += 1
     if _n9[0] == 1 or _n9[1:] == ["切"]: raise OSError("切れた")
-    return _io.BytesIO('<entry><title>季節の肌荒れの正体</title><link href="https://visis.jp/blogs/visis-de-beauty/kisetsu"/></entry><entry><title>久しぶりの、モニター開始</title><link href="https://visis.jp/blogs/visis-de-beauty/m"/></entry>'.encode())
-_ur.urlopen = _net; os.makedirs(run.WORK, exist_ok=True); _a1 = run.articles("blog"); _n9.append("切"); _a2 = run.articles("blog"); _ur.urlopen, run.time.sleep = _uo, _sl
+    return _io.BytesIO(json.dumps([["季節の肌荒れの正体", "https://visis.jp/blogs/visis-de-beauty/kisetsu"], ["久しぶりの、モニター開始", "https://visis.jp/blogs/visis-de-beauty/m"]]).encode())
+_ur.urlopen = _net; os.makedirs(run.WORK, exist_ok=True); _a1 = run.articles("blog"); _n9.append("切"); _a2 = run.articles("blog")
+import shelf as _sh
+_png = _io.BytesIO(); _np_im = Image.new("RGB", (900, 700), (10, 120, 200)); _np_im.save(_png, "PNG"); _hit = []
+def _site(r, timeout=0, **k):
+    u = r.full_url; _hit.append(u)
+    if "?page=" in u: return _io.BytesIO((''.join(f'<a href="/blogs/visis-skin-book/{i}-hada">x</a><a href="/blogs/visis-de-beauty/b{i}#c">x</a>' for i in range(1, 13)) if u.endswith("page=1") else "").encode())
+    if "cdn.shopify" in u: return _io.BytesIO(_png.getvalue())
+    if u.startswith(_sh.URL): return open(_sd + "/" + u[len(_sh.URL):], "rb")
+    return _io.BytesIO(('<meta property="og:title" content="第1章 肌 &amp; 水"><article><p>' + "肌の一番外側は角質です。" * 40 + '</p><img src="//visis.jp/cdn/shop/files/a.jpg?v=1"><img src="https://x.com/z.jpg"></article>').encode())
+_ur.urlopen = _site; _sd = tempfile.mkdtemp(); _sh.build(_sd); _c1 = sum("cdn.shopify" in u for u in _hit); open(_sd + "/visis-skin-book/old.json", "w").write("{}"); _sh.build(_sd)
+_hit.clear(); _tt, _fg9 = _sh.read("https://visis.jp/blogs/visis-skin-book/3-hada"); _all = _sh.titles("skinbook")
+ok("記事の棚：ブログと肌図鑑を全部写し、図は1回だけ取り、消えた記事は棚からも消す", len(_all) == 12 and _all[0][0] == "第1章 肌 & 水" and _c1 == 2 and not os.path.exists(_sd + "/visis-skin-book/old.json"))
+_e9 = run.new("skinbook", "https://visis.jp/blogs/visis-skin-book/3-hada"); run.Job(_e9).article(); ok("動画は棚から読み、visis.jp を見に行かない", "角質です" in open(_e9 + "/article.txt").read() and _fg.names(_e9) == _fg9 and len(_fg9) == 1 and _fg.get(_e9) == 1 and all(u.startswith(_sh.URL) for u in _hit)); __import__("shutil").rmtree(_e9)
+_ur.urlopen, run.time.sleep = _uo, _sl
 ok("記事の一覧は、通信が1回失敗しても取れ、つながらない時は前の一覧を使う " + str(_a1), len(_a1) == 1 and "季節" in _a1[0][0] and _a2 == _a1)
 ok("おまかせの記事に、お知らせとお客さんの感想は出さない", all(run.re.search(run.NOTICE, x) for x in ("肌図鑑の「疾患」が完成しました", "【動画再編集】動画を新しく修正しました。", "酒さ診断されたお客様の、その後", "VISISお客様からの嬉しいお便り")) and not any(run.re.search(run.NOTICE, x) for x in ("自分の化粧品を、裏の成分表で見分ける方法", "季節の肌荒れの正体", "「紫外線が老化の8割」は、どこから来た数字か")))
 ok("強いフックの案3つは通る " + str(_h.check(_c(_g))), not _h.check(_c(_g)))
@@ -480,7 +493,7 @@ ok("種類を言わない時は、種類を聞く", "どの動画を作ります
 _q1 = st("歌の動画を作って"); ok("最初に聞くのは、紹介コード、出る人、背景の3つだけで、1回でまとめて聞く", all(w in _q1 for w in ("紹介コード", "出る人", "背景", "song.character=答え", "1. ", "3. ")) and "4. " not in _q1 and not re.search("テロップ|一言|音楽を|声を", _q1) and settings.load()["kinds"] == ["song"])
 for _k, _v in dict(ref="A1B2C3", back="白と木").items(): settings.put(_k, _v)
 settings.put("character", "40代の女性", "歌"); ok("聞かない設定は、決めてある物が入り、言われたら変わる", settings.load()["card_word"] == "肌のこと、知ろう" and settings.load()["color_now"] == "#FFE600" and not settings.put("color_now", "#00FFAA") and settings.load()["color_now"] == "#00FFAA")
-_at = "<feed><title>x</title>" + "".join(f'<entry><link rel="alternate" type="text/html" href="https://visis.jp/blogs/visis-de-beauty/a{i}"/><title>話{i}</title></entry>' for i in range(5)) + "</feed>"
+_at = json.dumps([[f"話{i}", f"https://visis.jp/blogs/visis-de-beauty/a{i}"] for i in range(5)])
 _ur.urlopen = lambda *a, **k: io.BytesIO(_at.encode()); _o = st("歌"); ok("設定がそろうと、記事を3つ出す。歌は Suno の事を先に伝える", _o.count("/visis-de-beauty/a") == 3 and "Suno" in _o and "Suno" not in st("歌", "x").split("どの話")[1])
 ok("言った言葉の記事だけを出す", st("歌", "話4").count("/visis-de-beauty/a") == 1 and "/a4" in st("歌", "話4"))
 _d = run.new("歌", "https://visis.jp/blogs/visis-de-beauty/a4?ref=A1B2C3"); ok("もう使った記事は出さない", run.Job(_d).k == "song" and "/a4" not in "".join(st("歌") for _ in range(12)))
