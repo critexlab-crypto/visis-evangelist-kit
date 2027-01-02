@@ -1,21 +1,44 @@
 # -*- coding: utf-8 -*-
-"""記事の棚：ホームページのブログと肌図鑑の文章と図を、GitHub の「articles」という棚に写しておき、動画はそこから読む。
-動画を1本始めるたびに visis.jp を見に行くと、Muse がそのたびに「許可しますか？」で止まるため（1月2日）。
+"""記事の棚：ホームページのブログと肌図鑑の文章と図を、GitHub の「articles」に写し、それを丸ごと手元に置いて、動画はそこから読む。
+Muse は、外（visis.jp も GitHub も）を見るたびに「許可しますか？」で止まる。だから、動画を作る時は外を見ない（1月2日）。
+外を見るのは、週に1回、道具と棚を新しくする時だけ（run.py の guard）。
 python shelf.py build 置き場   写し直す（GitHub が1日1回、自動で動かす。人は何もしない。置き場に前の棚があれば、前に取った図は使い回す）
 """
-import hashlib, html, io, json, os, re, sys, time, urllib.parse, urllib.request
+import hashlib, html, io, json, os, re, shutil, sys, tarfile, tempfile, time, urllib.parse, urllib.request
 URL = os.environ.get("VISIS_SHELF", "https://raw.githubusercontent.com/critexlab-crypto/visis-evangelist-kit/articles/")
+PACK = os.environ.get("VISIS_SHELF_PACK", "https://codeload.github.com/critexlab-crypto/visis-evangelist-kit/tar.gz/refs/heads/articles")
+DIR = os.environ.get("VISIS_SHELF_DIR", os.path.join(os.path.expanduser("~"), ".cache", "visis-shelf"))
 BLOG = {"blog": "visis-de-beauty", "skinbook": "visis-skin-book"}
 SITE = "https://visis.jp/blogs/"
 
 
 def load(u, wait=240):
+    """手元の棚にあれば、そこから。無ければ外へ取りに行く"""
+    p = os.path.join(DIR, u[len(URL):]) if u.startswith(URL) else None
+    if p and os.path.exists(p):
+        return open(p, "rb").read()
     for i in range(3):
         try:
             return urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=wait if i == 0 else 30).read()
         except OSError as e:
             err = e; time.sleep(2 * i)
     raise OSError(str(err))
+
+
+def sync():
+    """棚を丸ごと手元に取る。途中で切れても、前の棚は残る"""
+    b = load(PACK); t = tempfile.mkdtemp(dir=os.path.dirname(DIR) if os.path.isdir(os.path.dirname(DIR)) else None)
+    try:
+        with tarfile.open(fileobj=io.BytesIO(b)) as f:
+            for m in f:
+                n = m.name.split("/", 1)[-1]                     # 頭の「置き場の名前/」を外す
+                if m.isfile() and re.fullmatch(r"visis-(de-beauty|skin-book)/[A-Za-z0-9_-]+\.(json|jpg)", n):
+                    os.makedirs(os.path.join(t, os.path.dirname(n)), exist_ok=True); open(os.path.join(t, n), "wb").write(f.extractfile(m).read())
+        if any(not os.path.exists(os.path.join(t, x, "index.json")) for x in BLOG.values()):
+            raise OSError("棚の中身がそろっていない")
+        shutil.rmtree(DIR, ignore_errors=True); os.makedirs(os.path.dirname(DIR), exist_ok=True); shutil.move(t, DIR)
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
 
 
 def body(h):

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """記事の図：説明の絵は、言葉だけで描かせず、記事の中の図を見本に渡して描き直させる。図が無い記事や、図に無い話だけ、言葉（絵の型）で描く。
 図を基本に、無い所は言葉で"""
-import io, os, re, urllib.request
+import io, os, re
 from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__))
 CDN = "https://cdn.shopify.com/s/files/1/0733/5880/3093/"
@@ -31,12 +31,11 @@ def names(folder):
 
 
 def load(url):
-    for i in range(2):                                           # 1回目でつながらない時がある
-        try:
-            return Image.open(io.BytesIO(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=30).read())).convert("RGB")
-        except (OSError, ValueError) as e:
-            last = e
-    raise OSError(str(last))
+    import shelf
+    try:
+        return Image.open(io.BytesIO(shelf.load(url, 30))).convert("RGB")
+    except ValueError as e:
+        raise OSError(str(e))
 
 
 def get(folder):

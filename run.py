@@ -3,6 +3,7 @@
 
 python run.py start 歌 [話の言葉 か 記事のURL]          使う人の一言から始める（歌、ブログ、肌図鑑、受け答え）。足りない設定と記事を、1つずつ聞く
 python run.py new 種類 記事のURL [--maker 担当の名前]   新しく始める
+python run.py update                                      道具と記事の棚を、今すぐ新しくする（使用者が「新しくして」と言った時）
 python run.py go フォルダ                                 できる所まで進める
 進める役は、出た段の仕事を自分でする。「見る担当1人に頼む」と出た時だけ、新しい担当を1人立てる。
 python run.py mite フォルダ                               下見（作った担当が、出す前に自分で使う）
@@ -15,21 +16,27 @@ python run.py put フォルダ stills 1=場所 2=場所 ...         できた絵
 import fcntl, glob, hashlib, json, os, re, shutil, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "checks")]
-import verify
+import shelf, verify
 
 
 def guard(a):
     """ほかのプログラムを読む前に、毎回、中身が一覧と同じか見る。違えば自動で取り直して続ける。
-    置き場（GitHub）を見に行くのは、新しい動画を始める時の1回だけ（Muse は、外を見るたびに許可のボタンを出す）。見られない時は、古い検査のまま作らないように、止めて使用者に聞く"""
+    外（GitHub）を見に行くのは、週に1回、動画を始める時だけ（Muse は、外を見るたびに許可のボタンを出す）。その時に、道具と記事の棚を一緒に新しくする。「新しくして」と言われたら run.py update"""
+    seen = os.path.join(shelf.DIR, "checked"); old = not os.path.exists(seen) or time.time() - os.path.getmtime(seen) > 7 * 86400
     def fix(net):
         bad = verify.same(net)
         if bad and not os.environ.get("VISIS_FIXED") and verify.repair():
             print("一式が置き場の物と違ったので、自動で取り直しました。続けます:\n" + "\n".join(bad), flush=True)
             sys.exit(subprocess.run([sys.executable, *sys.argv], env={**os.environ, "VISIS_FIXED": "1"}).returncode)
         return bad
-    if a[:1] == ["new"] or a[:1] == ["start"] and "http" in a[-1]:
+    if a[:1] == ["update"] or a[:1] in (["new"], ["start"]) and old:
         try:
             fix(True)
+            if verify.URL:
+                try:
+                    shelf.sync(); open(seen, "w").close()
+                except (OSError, shelf.tarfile.TarError) as e:
+                    print(f"記事の棚が取れなかった（{e}）。次に始める時に、もう一度取る", flush=True)
         except RuntimeError as e:
             print(f"止めました。置き場を見られないので、道具が最新か分かりません（{e}）。\n[使用者に聞く]「raw.githubusercontent.com を見る許可が出たら『許可する』を押してください」。押してもらったら、同じ命令をもう一度。\n「今の道具のままでいい」と言われた時だけ、頭に VISIS_KIT_URL= を付けて動かす", flush=True); sys.exit(3)
     try:
@@ -42,7 +49,7 @@ def guard(a):
 
 if __name__ == "__main__":
     guard(sys.argv[1:])
-import align, figs, hook, join, photo, prompts, review, settings, shelf, split, voice
+import align, figs, hook, join, photo, prompts, review, settings, split, voice
 import v1_kind, v7_words, v8_names, v9_source, v11_glyph
 
 WORK = os.environ.get("VISIS_WORK", os.path.join(HERE, "work"))
@@ -985,6 +992,8 @@ if __name__ == "__main__":
         j = Job(a[1]); j.s["at"] = max([i for i, n in enumerate(STAGES) if "チェック" in n and i <= j.s["at"]] or [0]); jsave(j.s, j.sp)
     if a[0] == "mite":
         sys.exit(Job(a[1]).mite())
+    if a[0] == "update":
+        print("道具と記事の棚を新しくしました"); sys.exit(0)
     if a[0] == "nap":
         time.sleep(min(int(a[1]), 280)); print("待った。できた物を置く"); sys.exit(0)
     if a[0] in ("go", "put", "place", "again"):
