@@ -29,7 +29,7 @@ def answer(d, kind, **ch):
     sl = review.verses(kind, d).get(ch.get("best", "2")) or list(review.verses(kind, d).values() or [[]])[-1]
     one = {str(i): {"行": x, "記事の文": "元の記事の文です。", "記事の意味": "a", "行の意味": "b", "同じ": "はい", "強さ": "同じ", "日本語": "ふつう", **ch.get("one", {}).get(i, {})} for i, x in enumerate(sl, 1)}
     wd = {n: {"文": x, "聞こえ方": "何がどうなるか", "通じる": "いいえ" if n in ch.get("lost", ()) else "はい"} for n, x in review.words(kind, d).items()}
-    json.dump({"印": q["印"], "1文ずつ": wd, "直し": ch.get("fix", []), "1行ずつ": one, "記事の一番言いたい事": {"先に": "a", "記事の文": ch.get("top", "成分は多い順に書きます。")}, "歌の言いたい事": {"1文で": "成分表", "記事と同じ": ch.get("same", "はい")}, "見た担当": ch.get("who", "確かめる担当"), "一番良い案": ch.get("best", "2"), "結果": r, "場面ごと": each, "場面の直し": ch.get("no", {}), "わけ": "", "要約": {"A": "成分表の話", "B": "成分表の見方"}}, open(f"{d}/review_{kind}.json", "w"), ensure_ascii=False)
+    json.dump({"印": q["印"], "1文ずつ": wd, "直し": ch.get("fix", []), "1行ずつ": one, "記事の一番言いたい事": {"先に": "a", "記事の文": ch.get("top", "成分は多い順に書きます。")}, "歌の言いたい事": {"1文で": "成分表", "記事と同じ": ch.get("same", "はい")}, "見た担当": ch.get("who", "確かめる担当"), "一番良い案": ch.get("best", "2"), "結果": r, "場面ごと": each, "場面の直し": ch.get("no", {}), "わけ": "", "場面の顔": {n: ch.get("face", {}).get(n, []) for n in q["答え方"].get("場面の顔", {})}, "要約": {"A": "成分表の話", "B": "成分表の見方"}}, open(f"{d}/review_{kind}.json", "w"), ensure_ascii=False)
 def seen(d, no=(), who="場面を見る担当"):
     """歌の場面を、絵の前に見比べる答え"""
     q = json.load(open(d + "/ask_scenes.json")); json.dump({"印": q["印"], "見た担当": who, "1行ずつ": {k: {"行の物": "成分表", "行の出来事": "裏にある", "絵の物": "丸い玉" if int(k) in no else "成分表", "絵の出来事": "置いてある" if int(k) in no else "裏にある", "同じ": "いいえ" if int(k) in no else "はい", "直し": "裏を見る手"} for k in q["答え方"]["1行ずつ"]}}, open(d + "/review_scenes.json", "w"), ensure_ascii=False)
@@ -47,6 +47,10 @@ e = run.new("song", "x"); json.dump({"lines": [{"text": str(i), **({"scene": {"t
 z = J(e).scenes([i * 3.5 for i in range(8)], 28, run.CLIP_MAX); o = [y for x in run.prompts.orders("song", z, {"character": "女性"}) for y in x]
 ok(f"長い場面は自動で分ける {[round(s['end'] - s['start'], 1) for s in z]}", all(s["end"] - s["start"] <= 8 for s in z) and all(a["end"] == b["start"] for a, b in zip(z, z[1:])) and z[-1]["end"] == 28 and len({y["still"] for y in o[:3]}) == 3)
 import split; sys.path.insert(0, K + "/checks"); import v4_breaks, v11_glyph
+import board, photo, numpy as np, cv2
+ok("見出しは、顔が無ければ上", board.spot(490, None) == (300, 1)); y, k = board.spot(490, board.face([20, 40])); ok(f"顔にかかる見出しは、顔とテロップの間に置く {y:.0f} {k:.2f}", y > 40 * 19.2 and y + 490 * k <= 1251); ok("顔が大きすぎて置けない時は、作り直し", board.spot(490, board.face([12, 62])) is None)
+im = cv2.GaussianBlur(np.random.default_rng(1).integers(0, 255, (1920, 1080, 3), np.uint8), (0, 0), 12); im = cv2.normalize(im, None, 0, 255, cv2.NORM_MINMAX); fr = cv2.GaussianBlur(im, (0, 0), 60); fr[480:, 135:945] = cv2.resize(im, (810, 1440))
+ok("ふつうの絵は通す", not photo.framed(im)); ok("縮めて枠に貼った動く絵を見つける", photo.framed(fr))
 for t, want in [("その化粧水の成分表、見た事ありますか？", 0), ("VISISのNo.0は、1%の話です。「髙橋」さん", 0), ("邵ｺ阮呻ｽ檎ｸｺ縺ｯ化粧水", 1), ("化粧\ufffd水", 1), ("今日は\U0001f9f4の話", 1), ("成分???見て", 1)]:
     r = v11_glyph.check([t]); ok(f"文字化け {'止める' if want else '通す'} {t.encode('unicode_escape').decode()[:20]}", bool(r) == bool(want))
 for t in ["運動は、良いことじゃありません。", "土台は、1型コラーゲンなんです。", "汗は、足すものじゃありません。", "非イオンだから優しい、とは限りません。", "配合量が1%以下の成分は、順番がばらばらです。", "つい、放っておいていませんか？"]:
