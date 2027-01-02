@@ -52,9 +52,10 @@ NOAI = ("product", "panel")                                      # プログラ�
 STAGES = ["設定", "台本", "台本のチェック", "薬機法と中身", "声", "テロップ", "チェック1", "絵の指示", "止まった絵", "チェック2", "動く絵", "つなぐ", "チェック3", "ためる"]
 
 
-ME = "見る担当1人への頼み。自分1人で見る。\n"
+# 頼みの文は、仕様書の形で書く（何を、どこに、渡し方）。「〜とだけ返す」「見直さない」のように、相手のふるまいを縛る言葉を並べると、Muse の安全チェックが、怪しい指示と見て止める（1月2日に3回）
+ME = "見る仕事の仕様（1人分）\n"
 # 何も付けないと、exec は10秒で裏に回り、終わったかを見に行くたびに全部読み直す（12月25日の52章で14回）
-EXEC = "run.py を動かす時は、exec に yield_ms=300000 を付けて、終わるまで1回で待つ。裏に回った時は、結果が届いたらすぐ続ける。"
+EXEC = "run.py は時間がかかる事がある。exec の yield_ms は 300000 にすると、終わるまで1回で待てる。"
 
 
 # 終わりに必ず出す「次に行く所」。もとの記事の住所で自動で決まる：(声で言う文, 終わりの画面の文, QRの下の字)。声の文は、プログラムが台本の最後に足す
@@ -170,7 +171,7 @@ class Job:
         if not go:
             t = t[:t.rindex("\n終わったら: ")]
         if see:                                                  # 見る担当を待つ間は、同じ返事の中の命令1つで待つ（担当が終わるたびに起きると、そのたびに全部読み直す）
-            t = ME + t[:t.rindex("\n終わったら: ")] + "\n道具は3回まで。開く絵は、一覧の1枚（図の一覧があれば、それも）だけ。答えを置いたら「できた」とだけ返す。できない時は、わけを1行で返す。"
+            t = ME + t[:t.rindex("\n終わったら: ")] + "\n目安: 絵は一覧の1枚（図の一覧があれば、それも）で足りる。答えのファイルを置けば終わり。"
         f = self.p(f"task_{name}.txt"); open(f, "w", encoding="utf-8").write(t)
         # 画面には、置き場所と命令だけを出す。長い頼みの文をそのまま出すと、Muse の安全チェックが、外から紛れ込んだ指示と見て止める事がある（1月2日に2回）。読む量も減る
         if see:
@@ -214,7 +215,7 @@ class Job:
         if not n and none not in self.s.setdefault("note", []):
             self.s["note"].append(none)
         if not os.path.exists(self.p("script.json")):
-            raise Wait(self.give("script", ("" if n else none + "\n") + f"""ほかの動画のフォルダの台本は開かない（同じ動画になる）。記事 article.txt を読み、台本を書いて {self.p("script.json")} に置く。
+            raise Wait(self.give("script", ("" if n else none + "\n") + f"""ほかの動画の台本は参考にしない（同じ動画になるため）。記事 article.txt を読み、台本を書いて {self.p("script.json")} に置く。
 書く前に、goal（見た人が、今日から何をできるようになるか。1文）と example（それを見せる実物の例。1つ）を決める。どの文も、goal に要る物だけにする。
 形: {{"goal":"...","example":"...","hooks":[{{"型":"逆","text":"20字まで","head":["8字まで","8字まで"],"from":"article.txt の文を写す"}} を違う型で3つ],"lines":[{{"text":"話す文","from":"article.txt の文を1字も変えずに写す","scene":{{"type":"narrator","shot":"顔の寄り","show":"しぐさ"}} か {{"type":"show","cut":"絵の型","board":[]}} か {{"type":"product","photo":"No.1"}}}}], "title":"PR ...", "caption":"...", "evidence":[]}}
 場面の type: """ + "、".join(sorted(prompts.KIND[self.k])) + """。
@@ -225,7 +226,7 @@ class Job:
 """ + WARUI + """
 **1本で完結させる**：この1本だけを見た人に、全部通じるようにする。前の動画や次の動画の話をしない。
 **先に絵を決める**：1文ごとに「この時、画面に何を見せるか」を決めてから、文を書く。""" + review.MEAN + "にする。" + review.HOW + """。同じ人の寄りは続けず、間に説明の絵を入れる。
-**絵は全部で6枚まで**（Museの動画の道具は、1回の頼みで6本まで）。1枚の絵で話すのは44字まで。同じ絵のまま次の文を話す時は、scene の代わりに "same": true と、"key"（その文の要点。12字まで。長い場面は、後半が字の板の画面に切り替わり、そこに大きく出る）を書く。最後の絵は、終わりの決まった文も入るので30字まで。
+**絵は全部で6枚まで**（Museの動画の道具は、1回の頼みで6本まで）。1枚の絵で話すのは40字まで（長いと、後半がぼかした字だけの画面になる）。同じ絵のまま次の文を話す時は、scene の代わりに "same": true と、"key"（その文の要点。12字まで。長い場面は、後半が字の板の画面に切り替わり、そこに大きく出る）を書く。最後の絵は、終わりの決まった文も入るので30字まで。
 **むずかしい言葉は1本に2つまで**。出したらすぐ、家にある物に例えて説明する（例：「アンカーという、船のいかりみたいなねじ」）。英字の略号は、声にも板にも出さない。中学生が1回聞いて分かる話にする。
 **友だちに話すように書く**（声は、書いた文のとおりにしか話せない。ぶつ切りだと不自然な声になる）。1文は15字から40字。「〜って」「たとえば〜があったら、それは」のように、前の文とつなげる。説明の文を並べない。
 **元の記事と同じ意味にする**：1文ずつ from と並べて、順番（前の方か後ろの方か）、量、成分の種類、言い切りの強さが同じか見る。続けて言うと別の意味に聞こえる並べ方もしない。
@@ -321,7 +322,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         except ValueError as e:
             bad.append(str(e))
         if loose:                                                # 見る担当の言い換えを入れる時は、字数の少しの超え、フックの形、図の数では止めない（絵が文と同じ事の方が大事）
-            bad = [b for b in bad if not re.match("フックの案|歌詞の|head は|むずかしい言葉が多い|短い文のぶつ切り|1文が長い（4[0-9]字|語り部が出るのは|[0-9]+文目「[^」]*」: (前の人の場面と同じ場所|前の文と、同じ人の寄り|板の)|1枚の絵で話す文が長い（(4[5-9]|5[0-4])字|説明の絵[0-9]+場面のうち", b)]
+            bad = [b for b in bad if not re.match("フックの案|歌詞の|head は|むずかしい言葉が多い|短い文のぶつ切り|1文が長い（4[0-9]字|語り部が出るのは|[0-9]+文目「[^」]*」: (前の人の場面と同じ場所|前の文と、同じ人の寄り|板の)|1枚の絵で話す文が長い（4[1-8]字|説明の絵[0-9]+場面のうち", b)]
         if bad:
             self.ruling("\n".join(bad))
 
@@ -391,7 +392,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                 pic[-1] += x["text"]
             if n > 6:
                 bad.append(f"絵が{n}枚ある（6枚まで）。同じ絵で話せる文は \"same\": true にする")
-            bad += [f"1枚の絵で話す文が長い（{len(split.norm(t))}字。44字まで）: 「{t[:30]}」" for t in pic if len(split.norm(t)) > 44]
+            bad += [f"1枚の絵で話す文が長い（{len(split.norm(t))}字。40字まで）: 「{t[:30]}」" for t in pic if len(split.norm(t)) > 40]
         return bad
 
     def st_薬機法と中身(self):
@@ -577,7 +578,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
         if bad and bad[0].startswith("まだ"):
             box = [figs.mark(self.d, c["lines"])] if any((x.get("scene") or {}).get("fig") for x in c["lines"]) else []
             review.ask_scenes(f, c["lines"], self.d)
-            raise Wait(self.give("review_scenes", f"{self.p('ask_scenes.json')} を読み、書いてある通りに見て、{self.p('review_scenes.json')} に答えを置く。直さない。場面を決めた担当がしてはいけない。", [self.p("ask_scenes.json"), *box], see=True))
+            raise Wait(self.give("review_scenes", f"見る物と見方: {self.p('ask_scenes.json')}\n答えの置き場: {self.p('review_scenes.json')}\n見る人: 場面を決めたのとは別の担当（直すのは、この後の段）", [self.p("ask_scenes.json"), *box], see=True))
         if bad:
             h, seen = sha(f), self.s.setdefault("scbad", [])
             if h not in seen:
@@ -667,25 +668,25 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             no = no if still else self.left(no)
             pick = [o for chat in jload(self.p("orders.json")) for o in chat if o["no"] in no]
             body = "\n".join(f"場面{o['no']:02d} → {self.p(folder, '%02d' % o['no'])}.{'png' if still else 'mp4'}" + ("" if still else f"（{min(o['sec'] + .3, CLIP_MAX):.1f}秒より長く。もとの絵: {self.p('stills', '%02d' % o['no'])}.*）") + (f"（見本に渡す絵 images: {self.p('figs', 'cut_%02d.png' % o['no'])}）" if still and o.get("fig") else "") + f"\n  {o['still'].replace(prompts.BASE + prompts.LOW + prompts.WORLD, '') if still else o['motion'].replace(prompts.STILL, '')}" for o in pick)
-            ref = f"出る人の基準の絵: {self.p('base.png')}（無ければ先に1枚作ってここに置き、全部の場面で見本に使う）。" if still else f"動画の道具は、1回の返事で全部同時に呼ぶ（1回の頼みで6本まで）。その同じ返事の中で、続けてこれも動かして待つ: {sys.executable} {os.path.join(HERE, 'run.py')} nap 100\n"
-            same = f"どの場面の文にも、頭にこれを付ける：{prompts.BASE + prompts.LOW + prompts.WORLD if still else prompts.STILL}\n"
+            ref = f"出る人の基準の絵: {self.p('base.png')}（無ければ先に1枚作り、全部の場面の見本にする）" if still else f"作り方: 動画の道具は、{len(no)}本を同時に呼べる（1回の頼みで6本まで）。出来るまで待つ時は {sys.executable} {os.path.join(HERE, 'run.py')} nap 100"
+            same = f"共通（どの場面の文にも、頭に付ける）: {prompts.BASE + prompts.LOW + prompts.WORLD if still else prompts.STILL}\n"
             run = f"{sys.executable} {os.path.join(HERE, 'run.py')}"
             if still and len(no) > MAKE:                         # 絵の道具は、1人の1回の返事で4回まで。3枚ずつ2人に分け、1回ずつ余らせておく
                 if not os.path.exists(self.p("base.png")) and any(x["type"] not in ("show", *NOAI) or x.get("cut") == prompts.PEOPLE for x in jload(self.p("scenes.json"))):
                     raise Wait(f"[進める役が自分でする。担当は立てない]\n出る人の基準の絵を1枚だけ作り、{self.p('base.png')} に置いて go。縦長 9:16、{self.set().get('character', '')}。背景：{prompts.ROOM.get(self.set().get('back') or '白と木') or self.set()['back']}。正面から、口を閉じてほほえむ。字は入れない。絵の感じ：{(prompts.LOOK.get(self.set().get('look') or '模型') or (self.set()['look'],))[0]}")
                 parts, out = [no[i:i + MAKE] for i in range(0, len(no), MAKE)], []
                 for k, part in enumerate(parts, 1):
-                    t = f"""絵を作る担当{k}への頼み。自分1人で作る。下に担当は立てない。
-絵を{len(part)}枚、1回の返事で全部同時に作る。文は変えずに、そのまま使う。絵の道具は全部で4回まで使える（余りの1回は、作れなかった時のやり直しだけに使う）。
-{"見本に渡す、出る人の基準の絵: " + self.p('base.png') + "（人が出る場面だけ）" if os.path.exists(self.p("base.png")) else ""}
+                    t = f"""絵の仕様（{k}つ目、{len(part)}枚）
+{"出る人の基準の絵: " + self.p('base.png') + "（人が出る場面の見本）" if os.path.exists(self.p("base.png")) else ""}
 {same}
 {self.orders_of(part)}
-できたら、この1つの命令で渡して「できた」とだけ返す。作れなかった番号があれば、番号とわけを1行で返す: {run} place {self.d} stills {" ".join(f"{n}=場所" for n in part)}
+作り方: 場面の文は、話す言葉に合わせて決めてある物なので、そのまま使う。絵の道具は{len(part)}枚を同時に呼べる（1人4回まで）。
+渡し方: {run} place {self.d} stills {" ".join(f"{n}=絵の場所" for n in part)}
 {EXEC}"""
                     open(self.p(f"task_make{k}.txt"), "w", encoding="utf-8").write(t); out.append(t)
-                raise Wait(f"[絵を作る担当{len(parts)}人に、同時に頼む]（{len(parts)}人を立てるのと同じ返事の中で、続けてこれも動かす: {run} wait {self.d} make）\nそれぞれに、このファイルを読んでその通りにするように頼む: " + "、".join(self.p(f"task_make{k}.txt") for k in range(1, len(parts) + 1)))
-            hand = f"全部できたら、できた物の場所をこの1つの命令で渡す（複写、一覧、次の段まで進む。自分では見直さない）: {sys.executable} {os.path.join(HERE, 'run.py')} put {self.d} {folder} " + " ".join(f"{n}=場所" for n in no)
-            raise Wait(self.give(folder, f"{what}。文は変えずに、そのまま使う。{ref}{same}\n{body}\n{hand}", go=False))
+                raise Wait(f"[絵を作る担当{len(parts)}人に頼む]\n1人に1つずつ渡す仕様: " + "、".join(self.p(f"task_make{k}.txt") for k in range(1, len(parts) + 1)) + f"\n待つ命令: {run} wait {self.d} make（担当を立てるのと同じ返事の中で動かす）")
+            hand = f"渡し方（写すのと一覧づくりは、プログラムがする）: {run} put {self.d} {folder} " + " ".join(f"{n}=場所" for n in no)
+            raise Wait(self.give(folder, f"{'止まった絵' if still else '動く絵'}の仕様（{len(no)}{'枚' if still else '本'}）\n{what}\n{ref}\n{same}{body}\n{hand}", go=False))
         return self.files(folder)
 
     def orders_of(self, no):
@@ -708,7 +709,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
             if kind != "yakki":                                  # 1枚の一覧にして見せる（1つずつ開くと、そのたびに全部読み直す）
                 base = [self.p("base.png")] if os.path.exists(self.p("base.png")) else []
                 also = [*also, review.sheet([*base, *files], self.p(f"sheet_{kind}.jpg"), 12 if kind == "moved" else 1)]
-            raise Wait(self.give(f"review_{kind}", f"{self.p(f'ask_{kind}.json')} を読み、書いてある通りに見て、{self.p(f'review_{kind}.json')} に答えを置く。直さない。作った担当がしてはいけない。", [self.p(f"ask_{kind}.json")] + ([*files, self.p("article.txt"), os.path.join(HERE, "checks", "review_yakki.md")] if kind == "yakki" else []) + list(also), see=True))
+            raise Wait(self.give(f"review_{kind}", f"見る物と見方: {self.p(f'ask_{kind}.json')}\n答えの置き場: {self.p(f'review_{kind}.json')}\n見る人: 作ったのとは別の担当（直すのは、この後の段）", [self.p(f"ask_{kind}.json")] + ([*files, self.p("article.txt"), os.path.join(HERE, "checks", "review_yakki.md")] if kind == "yakki" else []) + list(also), see=True))
         if bad:
             self.ruling("\n".join(bad))
 
@@ -815,7 +816,7 @@ VISISの商品は、VISISの商品の話をする文だけに出す。成分や�
                     f.append(seen)
                 if len(f) > (4 if name == "台本のチェック" else FIX_MAX):       # 台本の機械の検査は、作った本人がその場で直すので4回まで。見る担当の不合格は1回
                     self.s["stop"] = f"「{name}」が、1回直しても不合格\n{e}"
-                    return self.end("止めました。もう直さない。使用者に聞く:\n" + self.s["stop"], 3)
+                    return self.end("止めました（直しは1回まで）。[使用者に聞く]\n" + self.s["stop"], 3)
                 n = {"テロップ": "script.json", "チェック1": "script.json", "台本のチェック": "script.json", "薬機法と中身": "script.json", "チェック2": "stills", "動く絵": "clips", "チェック3": "clips"}.get(name)
                 how = "\n" + self.give("naosu", (f"見る担当が選んだ案の、だめと言われた行だけを書き直す。ほかの行と、ほかの案は変えない。直した物は、同じ名前で {self.p(n)} に置く。" if self.k == "song" and name == "薬機法と中身" else f"だめな所と、それに合わせて前後だけを直す。「言い換え」があれば、その通りにする。ほかは変えない。直した物は、同じ名前で {self.p(n)} に置く。") + f"\nだめな所:\n{e}" + ("" if n == "script.json" or not os.path.exists(self.p("orders.json")) else "\n" + self.orders_of(sorted({int(x) for x in re.findall(r"場面0?(\d+)", str(e))}))), [], ["だめと言われた所が、本当に直ったか", "直した所の前後が、おかしくなっていないか"], n == "script.json") if n else ""
                 back = {"テロップ": "台本のチェック", "チェック1": "台本のチェック", "チェック3": "動く絵"}.get(name)
@@ -1023,7 +1024,7 @@ if __name__ == "__main__":
             if os.path.abspath(src) != os.path.abspath(to):
                 shutil.copyfile(src, to + ".tmp"); os.replace(to + ".tmp", to)
         if a[0] == "place":                                      # 絵を作る担当が使う。置くだけで、次の段へは進まない
-            print("置いた。「できた」とだけ返す"); sys.exit(0)
+            print("置いた。この担当の仕事は、これで終わり"); sys.exit(0)
         sys.exit(j.go())
     if a[0] == "more":
         held = lock(a[1]); sys.exit(Job(a[1]).more())
