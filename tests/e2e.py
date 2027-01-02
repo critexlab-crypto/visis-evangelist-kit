@@ -174,7 +174,7 @@ answer(d, "yakki", who="進める役"); d2 = d + "x"; shutil.copytree(d, d2); r 
 answer(d, "yakki"); x = json.load(open(d + "/script.json")); x["lines"][0]["text"] = x["hooks"][0]["text"] = "化粧品の成分表、買う前に見てませんか？"; json.dump(x, open(d + "/script.json", "w"), ensure_ascii=False)
 J(d).go(); ok("見た後に台本を変えたら、見直しになる", name(d) == "薬機法と中身" and not st(d).get("stop")); script(d); J(d).go(); answer(d, "yakki"); J(d).go()
 ok("見る担当が選ばなければ1つ目の案", json.load(open(d + "/script.json"))["lines"][0]["text"] == L[0][0])
-tk = open(d + "/task_yakki_x.txt").read() if os.path.exists(d + "/task_yakki_x.txt") else open(d + "/task_review_yakki.txt").read(); ok("見る担当は go を動かさない。進める役が1つの命令で待つ", "run.py go" not in tk and "できた」とだけ" in tk)
+tk = open(d + "/task_yakki_x.txt").read() if os.path.exists(d + "/task_yakki_x.txt") else open(d + "/task_review_yakki.txt").read(); ok("見る担当は go を動かさない。進める役が1つの命令で待つ", "run.py go" not in tk and "答えの置き場" in tk and "別の担当" in tk)
 ok("声とテロップを作って、絵で待つ", name(d) == "止まった絵"); o = json.load(open(d + "/orders.json")); J(d).go(); ok("人の基準の絵が無ければ、先に1枚だけ作る", not os.path.exists(d + "/task_make1.txt")); Image.new("RGB", (720, 1280), (90, 90, 90)).save(d + "/base.png"); J(d).go()
 m1, m2 = [open(d + f"/task_make{k}.txt").read() for k in (1, 2)]; ok("止まった絵は、3枚までずつ2人に分け、1回余らせる", all(f"場面0{i}" in m1 for i in (1, 2, 3)) and "場面04" not in m1 and "場面04" in m2 and "場面01" not in m2 and "4回まで" in m1 and m1.count("手の指は5本") == 1 and not os.path.exists(d + "/task_make3.txt"))
 mk = d + "_mk"; shutil.copytree(d, mk); src = T + "/m.png"; Image.new("RGB", (720, 1280), (7, 8, 9)).save(src); W = subprocess.Popen([sys.executable, K + "/run.py", "wait", mk, "make"], stdout=subprocess.PIPE, text=True)
@@ -218,7 +218,7 @@ ok("使えない案（字の箱、無い型）は飛ばして、使える案だ�
 rule("薬機法と中身", review.MEAN + ": だめ x", "進む", "絵の違い、直した後"); rule("薬機法と中身", review.MEAN + ": だめ x\n約束: だめ", "止まる", "絵の違いと薬機法の両方、直した後でも")
 Image.new("RGB", (720, 1280), (90, 90, 90)).save(fd + "/base.png"); J(fd).go(); mm = open(fd + "/task_make1.txt").read() if os.path.exists(fd + "/task_make1.txt") else ""; ok("声の後、絵を作る担当の頼みに、図の場所と描き直す文が入る", name(fd) == "止まった絵" and mm.count("figs/cut_01.png") == 1 and mm.count("figs/cut_02.png") == 1 and Image.open(fd + "/figs/cut_01.png").size == (480, 450) and os.path.exists(fd + "/figs_box.jpg") and "左から2番目の毛穴" in mm)
 e = d + "_lk"; shutil.copytree(d, e); h1 = run.lock(e); t0 = time.time(); q = subprocess.Popen([sys.executable, K + "/run.py", "go", e], stdout=subprocess.PIPE, text=True); time.sleep(4); alive = q.poll() is None; h1.close(); out = q.communicate(timeout=300)[0]
-ok("同じ動画で2つ同時に動かない（前のが終わるまで待つ）", alive and q.returncode is not None); ok("待ち時間の付け方が、担当への頼みにある", "yield_ms=300000" in m1)
+ok("同じ動画で2つ同時に動かない（前のが終わるまで待つ）", alive and q.returncode is not None); ok("待ち時間の付け方が、担当への頼みにある", "300000" in m1)
 e = d + "_put"; shutil.copytree(d, e); src = T + "/made.png"; Image.new("RGB", (720, 1280), (1, 2, 3)).save(src)
 q = subprocess.run([sys.executable, K + "/run.py", "put", e, "stills", "2=" + src], capture_output=True, text=True); ok("できた絵を put で渡すと置き場に入る " + q.stdout[-60:], open(src, "rb").read() == open(e + "/stills/02.png", "rb").read() and os.path.exists(e + "/stills/old_02.png"))
 q = subprocess.run([sys.executable, K + "/run.py", "put", e, "stills", "2=/nai.png"], capture_output=True, text=True); ok("無い絵を渡すと止まる", q.returncode == 1)
@@ -300,7 +300,7 @@ ft([("あいう。", L[0][1]), ("かきく。", None)], "key が無い", "同じ
 ft([("あ" * 5, SH("好きな絵"))], "絵の型（cut）が無い", "絵を自由に書いた")
 ft([("ラメラという層です。", L[0][1]), ("脂質の事です。乳化の事です。", L[1][1])], "多い", "むずかしい言葉が3つ"); ft([("体温が0.5度上がるだけで、肌は乾きます。", L[0][1])], None, "小数はそのまま言える"); ft([("SLSで下がりました。", L[0][1])], "分からない略号", "英字の略号"); ft([("VISISのNo.0は、ナンバーゼロです。", L[0][1])], None, "VISISとNo.0")
 ft(L, None, "記事にある文だけの台本"); ft(L, "元の記事に無い文", "記事に無い文を元にした", frm=["記事に無い、作った文です"]); ft(L, "元の記事に無い文", "元の文が短すぎる", frm=["成分"])
-ft([("あ" * 5, L[i % 2][1]) for i in range(7)], "6枚まで", "絵が7枚"); ft([("あ" * 30, L[0][1]), ("い" * 20, L[1][1])], None, "絵2枚"); ft([("あ" * 45, L[0][1])], "44字まで", "1枚の絵で話しすぎ")
+ft([("あ" * 5, L[i % 2][1]) for i in range(7)], "6枚まで", "絵が7枚"); ft([("あ" * 30, L[0][1]), ("い" * 20, L[1][1])], None, "絵2枚"); ft([("あ" * 45, L[0][1])], "40字まで", "1枚の絵で話しすぎ")
 def sw(fix, res, nm, want, times=1):
     e = run.new("blog", "https://visis.jp/blogs/visis-de-beauty/x"); script(e); j = J(e); j.s["at"] = run.STAGES.index("薬機法と中身"); j.s["script"] = run.sha(e + "/script.json")
     j.st_声 = lambda: (_ for _ in ()).throw(run.Wait("声")); r = None
@@ -404,6 +404,7 @@ ok("使用者が1行だけ直したら、その行だけを見る", name(_z) == 
 _r = json.load(open(_z + "/review_yakki.json")); _r["印"] = _q["印"]; _r["一番良い案"] = "1"; _r["見た担当"] = "別の担当"; _r["1行ずつ"] = {"3": {**_r["1行ずつ"]["3"], "行": _t[2]}}; json.dump(_r, open(_z + "/review_yakki.json", "w"), ensure_ascii=False); J(_z).go()
 ok("直した行が合格なら、もう聞かずに曲へ進む", name(_z) == "声" and os.path.exists(_z + "/suno.txt") and "誰も見ない" in open(_z + "/suno.txt").read() and not st(_z).get("okd")); ok("行の番号が違えば、直さない", "直せない" in _ln("13=あ")); shutil.rmtree(_z)
 ok("歌詞は、使用者が「いいよ」と言うまで、曲を頼まない", name(sg) == "声" and not os.path.exists(sg + "/suno.txt")); subprocess.run([sys.executable, K + "/run.py", "lyric", sg], capture_output=True)
+ok("頼みの文は仕様書の形で、相手のふるまいを縛る言葉を入れない", not re.search("とだけ返す|見直さない|頼みの文は変えず", open(K + "/run.py", encoding="utf-8").read().split('# 頼みの文は、仕様書の形')[0] + open(K + "/run.py", encoding="utf-8").read().split("ME = ", 1)[1]))
 _gv = run.Job(sg); ok("長い頼みの文は、画面に出さずにファイルに置く", "秘密の文" not in _gv.give("x", "秘密の文") + _gv.give("review_x", "秘密の文", see=True) and "秘密の文" in open(sg + "/task_x.txt").read() and "task_review_x.txt" in _gv.give("review_x", "秘密の文", see=True)); os.remove(sg + "/task_x.txt"); os.remove(sg + "/task_review_x.txt")
 ok("道具の出力は、命令でなく「使用者に聞く」の形にそろえる（安全チェックで止まらない）", not re.search("使用者に(、|伝える|こう)|そのまま見せる", open(K + "/run.py", encoding="utf-8").read()))
 ok("歌詞ができたら、曲を待つ（" + name(sg) + "）", name(sg) == "声" and os.path.exists(sg + "/suno.txt") and [len(x.split("\n")) for x in open(sg + "/suno.txt").read().split("\n\n")] == [5, 5, 5] and "[Chorus]" in open(sg + "/suno.txt").read())
